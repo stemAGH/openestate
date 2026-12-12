@@ -119,14 +119,10 @@ describeIf('syncSuperAdminPermissions: upgrade-path grant repair', () => {
   });
 
   it('grants super_admin every permission, so an upgraded install can actually reach new features', async () => {
-    // NOT asserting skipped === 0: syncSuperAdminPermissions scans every
-    // super_admin role in the shared test database, so a DIFFERENT test
-    // file's fixture company/role can legitimately vanish mid-sync under
-    // a full-suite run and get counted here too — see
-    // sync-lead-stages.test.ts's identical note and the dedicated skip
-    // test below.
-    const { granted } = await syncSuperAdminPermissions(prisma);
-    expect(granted).toBeGreaterThanOrEqual(V020_KEYS.length);
+    expect(await syncSuperAdminPermissions(prisma, { companyId })).toEqual({
+      granted: V020_KEYS.length,
+      skipped: 0,
+    });
 
     const after = await grantedKeys(superAdminRoleId);
     for (const key of V020_KEYS) {
@@ -139,10 +135,7 @@ describeIf('syncSuperAdminPermissions: upgrade-path grant repair', () => {
 
   it('is idempotent — a second run grants nothing and changes nothing', async () => {
     const before = await grantedKeys(superAdminRoleId);
-    // Not asserting skipped === 0 here either — same shared-database
-    // reasoning as the test above.
-    const { granted } = await syncSuperAdminPermissions(prisma);
-    expect(granted).toBe(0);
+    expect(await syncSuperAdminPermissions(prisma, { companyId })).toEqual({ granted: 0, skipped: 0 });
     expect(await grantedKeys(superAdminRoleId)).toEqual(before);
   });
 
@@ -157,10 +150,10 @@ describeIf('syncSuperAdminPermissions: upgrade-path grant repair', () => {
     expect(keys.length).toBe(3);
   });
 
-  it('returns 0 when the install has no super_admin role at all', async () => {
+  it('returns 0 when the scoped company has no super_admin role', async () => {
     await prisma.rolePermission.deleteMany({ where: { roleId: superAdminRoleId } });
     await prisma.role.delete({ where: { id: superAdminRoleId } });
-    expect(await syncSuperAdminPermissions(prisma)).toEqual({ granted: 0, skipped: 0 });
+    expect(await syncSuperAdminPermissions(prisma, { companyId })).toEqual({ granted: 0, skipped: 0 });
 
     // Recreate so afterAll's cleanup stays uniform.
     const recreated = await prisma.role.create({
@@ -208,8 +201,8 @@ describeIf('syncSuperAdminPermissions: upgrade-path grant repair', () => {
 
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      const { skipped } = await syncSuperAdminPermissions(poisoned as PrismaClient);
-      expect(skipped).toBeGreaterThanOrEqual(1);
+      const { skipped } = await syncSuperAdminPermissions(poisoned as PrismaClient, { companyId: vanishingCompany.id });
+      expect(skipped).toBe(1);
       expect(errorSpy.mock.calls.some((call) => String(call[0]).includes(vanishingRole.id))).toBe(true);
     } finally {
       errorSpy.mockRestore();
