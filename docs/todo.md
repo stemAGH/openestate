@@ -34,9 +34,6 @@ Each has a written plan (root cause, options, tests, frozen code touched); none 
   read leads); an "assignable users" endpoint.
 - **No screens yet** for allot, register, transfer, refunds, interest waivers, or a bookings
   list.
-- **UTC "today"** in four more places: the cheque queue's event date, Receipt Entry's date,
-  the commission pay date and a stage's completion date (with the wizard and interest-rule
-  items below).
 - Smaller: `seed:demo` is a stub; the wizard adds a second applicant with an existing phone
   without warning; the project-rollup CSV uses raw field names as headers; list endpoints
   other than those made strict in v0.10.0 still ignore unknown query parameters.

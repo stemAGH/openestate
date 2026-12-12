@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AREA_UNITS, displayLabel, formatArea, PERMISSIONS, toAreaScaled, type AreaUnit } from '@openestate/shared';
+import { AREA_UNITS, displayLabel, formatArea, istDateInput, PERMISSIONS, toAreaScaled, type AreaUnit } from '@openestate/shared';
 import { api, downloadFile } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useApiMutation } from '../../lib/hooks';
@@ -199,7 +199,7 @@ export default function ProjectDetailPage() {
   const [mediaError, setMediaError] = useState('');
 
   const [raisingStage, setRaisingStage] = useState<{ templateId: string; milestoneSeq: number; label: string } | null>(null);
-  const [stageCompletedOn, setStageCompletedOn] = useState(() => new Date().toISOString().slice(0, 10));
+  const [stageCompletedOn, setStageCompletedOn] = useState(() => istDateInput(new Date()));
   const [stageRaiseError, setStageRaiseError] = useState('');
   const [stageRaiseResult, setStageRaiseResult] = useState('');
 

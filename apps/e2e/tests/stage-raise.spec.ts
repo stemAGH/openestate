@@ -76,9 +76,12 @@ test('an unraised STAGE_LINKED installment shows "not yet due" in the schedule, 
 
     // Raise UI: mark the stage complete from the project's Construction
     // Stages panel.
+    await page.clock.setFixedTime(new Date('2027-05-30T18:30:00Z'));
     await page.goto(`/inventory/projects/${fixture.projectId}`);
     await expect(page.getByText(/Superstructure.*1 booking/)).toBeVisible();
     await page.getByRole('button', { name: 'Mark stage complete' }).click();
+    await expect(page.getByLabel('Stage completed on')).toHaveValue('2027-05-31');
+    await page.clock.setFixedTime(new Date());
     await page.getByLabel('Stage completed on').fill('2027-06-01');
 
     const [raiseResponse] = await Promise.all([

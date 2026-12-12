@@ -17,6 +17,9 @@ also need `presales.report.export`. Release notes:
 
 ### Fixed
 
+- Receipt dates, cheque event dates, broker commission payment dates and stage
+  completion dates now default to the Indian calendar day, including between
+  midnight and 05:30 IST.
 - **A refused payment plan left a booking with no plan.** The wizard created
   the booking, then the plan in a second request, and collected installments
   against the price excluding GST while the server requires the GST-inclusive

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatInr } from '@openestate/shared';
+import { formatInr, istDateInput } from '@openestate/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import DataTable, { type Column } from '../../components/DataTable';
@@ -40,7 +40,7 @@ export default function ChequeQueue() {
   async function recordEvent(receiptId: string, status: string, reason?: string) {
     await api(`/receipts/${receiptId}/cheque-event`, {
       method: 'POST',
-      body: JSON.stringify({ status, eventDate: new Date().toISOString().slice(0, 10), reason }),
+      body: JSON.stringify({ status, eventDate: istDateInput(new Date()), reason }),
     });
     refetch();
   }

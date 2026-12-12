@@ -87,7 +87,15 @@ test('book a unit → record a cheque receipt → bounce it → Collection Summa
   await page.waitForURL(/\/postsales\/bookings\/.+\/installments/);
 
   // ── Record a cheque receipt for the full amount ──
+  // A fixed instant across the year boundary is already Jan 1 in India.
+  await page.clock.setFixedTime(new Date('2026-12-31T18:30:00Z'));
   await page.goto('/postsales/receipts/new');
+  const receiptDate = controlAfterLabel(page, 'Receipt date');
+  await expect.soft(receiptDate).toHaveValue('2027-01-01');
+  // Keep this receipt in the live reporting window and verify a manual override.
+  const reportDate = new Date().toISOString().slice(0, 10);
+  await receiptDate.fill(reportDate);
+  await page.clock.setFixedTime(new Date());
   await page.getByPlaceholder('98765xxxxx').fill(phone);
   await page.getByText(applicantName, { exact: false }).click(); // pick from search results
 
@@ -104,6 +112,7 @@ test('book a unit → record a cheque receipt → bounce it → Collection Summa
     page.waitForResponse((r) => r.url().endsWith('/receipts') && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Save & Print Receipt' }).click(),
   ]);
+  expect(receiptResponse.request().postDataJSON().receiptDate).toBe(reportDate);
   expect(receiptResponse.ok()).toBe(true);
 
   // Confirm the receipt genuinely counted as collected before it bounces.
@@ -118,10 +127,13 @@ test('book a unit → record a cheque receipt → bounce it → Collection Summa
   await expect(chequeRow).toBeVisible();
   await chequeRow.getByRole('button', { name: 'Bounce' }).click();
   await page.getByPlaceholder('Reason (e.g. insufficient funds)').fill('E2E test bounce — insufficient funds');
+  await page.clock.setFixedTime(new Date('2026-12-31T18:30:00Z'));
   const [bounceResponse] = await Promise.all([
     page.waitForResponse((r) => r.url().includes('/cheque-event') && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Confirm bounce' }).click(),
   ]);
+  expect(bounceResponse.request().postDataJSON().eventDate).toBe('2027-01-01');
+  await page.clock.setFixedTime(new Date());
   expect(bounceResponse.ok()).toBe(true);
 
   // ── The regression check: back to exactly the pre-receipt baseline ──
