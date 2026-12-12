@@ -198,10 +198,21 @@ describeIf('Escalation job', () => {
     expect(dispatched).toContain(companyAId);
     expect(dispatched).toContain(companyBId);
 
-    const waiting = await escalationQueue.getJobs(['waiting', 'delayed', 'active', 'completed'], 0, 100);
-    const companyEscalationJobs = waiting.filter((j) => j.name === 'company-escalation');
-    const jobCompanyIds = companyEscalationJobs.map((j) => j.data.companyId);
-    expect(jobCompanyIds).toContain(companyAId);
-    expect(jobCompanyIds).toContain(companyBId);
+    // Model later jobs from other companies pushing our two beyond the first page.
+    await escalationQueue.addBulk(Array.from({ length: 101 }, (_, i) => ({
+      name: 'company-escalation', data: { companyId: `unrelated-${i}` },
+    })));
+    const pending = new Set([companyAId, companyBId]);
+    const pageSize = 100;
+    for (let start = 0; pending.size > 0; start += pageSize) {
+      const jobs = await escalationQueue.getJobs(
+        ['waiting', 'delayed', 'active', 'completed'], start, start + pageSize - 1,
+      );
+      for (const job of jobs) {
+        if (job.name === 'company-escalation') pending.delete(job.data.companyId);
+      }
+      if (jobs.length < pageSize) break;
+    }
+    expect([...pending]).toEqual([]);
   });
 });
