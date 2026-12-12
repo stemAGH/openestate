@@ -324,16 +324,22 @@ upgrade with `restore-native.sh`. After an upgrade, `check-foreign-keys.sh`
 (in the same folder) lists any database links left unchecked because existing
 rows point at something that no longer exists; it only reads.
 
-**Read the reports at the end of the upgrade output.** Besides the permission
-and interest-rule lines, it counts, per company, active bookings that have **no
-payment plan** and units with **more than one active booking**, with their
-numbers. Nothing is changed for you. For a booking with no plan, open its
-installment schedule and use **Create payment plan** (the installments must add
-up to the agreed price including GST), or **Cancel Booking**. For a unit with two
-active bookings, decide which booking stands (check its receipts) and cancel or
-transfer the other.
+**Read the three reports at the end of the upgrade output.** They list
+problems by company and leave the records unchanged.
 
-This: takes an automatic backup first (same as `backup-native.sh`, unless
+- **Payment plans** lists active bookings without a plan. In Applicant 360,
+  open **Installment schedule** for the booking and choose **Create payment
+  plan**. The installments must add up to the agreed price including GST.
+- **Units** lists units with multiple active bookings. Reconcile the bookings
+  and receipts before deciding which booking stands. **Cancel Booking** on the
+  schedule requires permission and a booked or allotted unit. Transfers are
+  API-only and take effect immediately.
+- **Company references** identifies links to another company's records by table
+  and column. Confirm the intended record with the affected company. If the
+  application offers no correction workflow, contact the maintainers before
+  proceeding.
+
+The upgrade script takes an automatic backup first (same as `backup-native.sh`, unless
 you pass `--no-backup`), checks out the given tag/branch in the source
 checkout, builds a **new** versioned release without touching the one
 currently running, runs database migrations, then cuts over the

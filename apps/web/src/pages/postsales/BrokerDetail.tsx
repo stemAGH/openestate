@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  istDateInput,
   formatInr,
   COMMISSION_TYPE,
   payCommissionPaymentSchema,
@@ -200,7 +201,7 @@ export default function BrokerDetail() {
   const approveMutation = useApiMutation<unknown, { id: string }>('POST', (b) => `/commission-payments/${b.id}/approve`);
   const [payingId, setPayingId] = useState<string | null>(null);
   const [payMode, setPayMode] = useState('NEFT');
-  const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10));
+  const [payDate, setPayDate] = useState(() => istDateInput(new Date()));
   // Direct api() call, not useApiMutation: the pay() endpoint's body is
   // .strict() (payCommissionPaymentSchema) and must NOT include the payment
   // id (that's a URL param), whereas useApiMutation's generic body-becomes-
