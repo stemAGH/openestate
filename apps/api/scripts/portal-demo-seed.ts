@@ -231,17 +231,20 @@ async function main() {
     admin.id,
   );
   await systemPrisma.booking.update({ where: { id: booking.id }, data: { bookingNumber: CUSTOMER_BOOKING_NUMBER } });
+  // Keep the demo receipt fixed. The remaining installment includes the
+  // GST actually priced by the booking service, whichever master was selected.
+  const firstPayment = L(10_00_000);
   const plan = await plans.createCustomPlan(
     companyId, booking.id,
     { name: 'Standard', isCustom: true, installments: [
-      { label: 'Booking Amount', dueDate: SYSTEM_CLOCK.now(), amountPaise: L(10_00_000) },
-      { label: 'Installment 2', dueDate: new Date(SYSTEM_CLOCK.now().getTime() + 90 * 86_400_000), amountPaise: L(20_00_000) },
+      { label: 'Booking Amount', dueDate: SYSTEM_CLOCK.now(), amountPaise: firstPayment },
+      { label: 'Installment 2', dueDate: new Date(SYSTEM_CLOCK.now().getTime() + 90 * 86_400_000), amountPaise: booking.agreedPricePaise - firstPayment },
     ] },
     admin.id,
   );
   await receipts.createReceipt(
     companyId,
-    { bookingId: booking.id, receiptDate: SYSTEM_CLOCK.now(), mode: 'NEFT', grossAmountPaise: L(10_00_000), allocations: [{ installmentId: plan.installments[0].id, amountPaise: L(10_00_000) }], tdsDeductedPaise: 0n },
+    { bookingId: booking.id, receiptDate: SYSTEM_CLOCK.now(), mode: 'NEFT', grossAmountPaise: firstPayment, allocations: [{ installmentId: plan.installments[0].id, amountPaise: firstPayment }], tdsDeductedPaise: 0n },
     admin.id,
   );
   const receipt = await systemPrisma.receipt.findFirstOrThrow({ where: { bookingId: booking.id } });

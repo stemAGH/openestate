@@ -67,11 +67,6 @@ Each has a written plan (root cause, options, tests, frozen code touched); none 
 
 ## Follow-ups from the 2026-11-08 staff UI audit (owner decision: separate PRs)
 
-- **`apps/api/scripts/portal-demo-seed.ts` makes the pre-GST plan mistake.** It builds
-  its payment plan against the price excluding GST, so on current master it fails with
-  "Installment amounts (300000000) must sum to the amount to schedule (336000000)" and
-  leaves a booking with no plan. Same defect class as the wizard fix. Needs its own fix
-  PR (build the plan against the booking's GST-inclusive price, or use `with-plan`).
 - **Done in the phone-masking PR: phone numbers in list views and logs.** Lists show the
   last 4 digits for every role; detail endpoints and CSV exports keep the full number.
 - **Empty Accounts dashboard (accounts UI PR).** Accounts lands on a dashboard with no
