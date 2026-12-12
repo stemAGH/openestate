@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { formatInr, computeBaseAmountPaise, toAreaScaled, PERMISSIONS, type AreaUnit } from '@openestate/shared';
+import { formatInr, istDateInput, computeBaseAmountPaise, toAreaScaled, PERMISSIONS, type AreaUnit } from '@openestate/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import PlanInstallmentsEditor, { planMatchesTotal } from './PlanInstallmentsEditor';
@@ -156,7 +156,7 @@ function emptyDraft(): DraftData {
     step: 0,
     coApplicantIds: [],
     coApplicantNames: [],
-    bookingDate: new Date().toISOString().slice(0, 10),
+    bookingDate: istDateInput(new Date()),
     basePricePaise: '',
     planMode: 'template',
     customInstallments: [],
