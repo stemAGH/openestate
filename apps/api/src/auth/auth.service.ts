@@ -171,14 +171,13 @@ export class AuthService {
   }
 
   async getMe(userId: string) {
-    const user = await this.prisma.user.findUniqueOrThrow({
+    const { companyId, ...user } = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { id: true, email: true, name: true, totpEnabled: true },
+      select: { id: true, companyId: true, email: true, name: true, totpEnabled: true },
     });
     if (!this.emailOwner(user.id)) return user;
     const eligible = await this.prisma.user.findFirst({
-      where: { id: user.id, isActive: true, forcePasswordChange: false, applicantId: null, brokerId: null,
-        role: { slug: SYSTEM_ROLES.SUPER_ADMIN, isSystem: true, isActive: true, isPortal: false } },
+      where: this.emailOwnerScope(user.id, companyId),
       select: { id: true },
     });
     return { ...user, canChangeLoginEmail: !!eligible };
@@ -189,13 +188,18 @@ export class AuthService {
     return !!id && process.env.ADMIN_EMAIL_CHANGE_USER_ID === id;
   }
 
-  async changeLoginEmail(userId: string, companyId: string, dto: ChangeLoginEmailDto) {
-    if (!this.emailOwner(userId)) throw new ForbiddenException('Login email changes are disabled.');
-    const scope = {
+  // One tenant-bound self-service check for the settings page and the locked write.
+  private emailOwnerScope(userId: string, companyId: string) {
+    return {
       id: userId, companyId, isActive: true, forcePasswordChange: false,
       applicantId: null, brokerId: null,
       role: { companyId, slug: SYSTEM_ROLES.SUPER_ADMIN, isSystem: true, isActive: true, isPortal: false },
     };
+  }
+
+  async changeLoginEmail(userId: string, companyId: string, dto: ChangeLoginEmailDto) {
+    if (!this.emailOwner(userId)) throw new ForbiddenException('Login email changes are disabled.');
+    const scope = this.emailOwnerScope(userId, companyId);
     const user = await this.prisma.user.findFirst({ where: scope });
     if (!user?.email || (user.lockedUntil && user.lockedUntil > new Date())) {
       throw new ForbiddenException('Login email changes are unavailable.');
