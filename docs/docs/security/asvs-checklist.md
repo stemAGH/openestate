@@ -11,9 +11,7 @@ Standard](https://owasp.org/www-project-application-security-verification-standa
 Level 2, written and maintained by the project itself (not an independent
 audit — see [Scope and honesty](#scope-and-honesty) below). Each control is
 marked **Implemented**, **Partial**, or **N/A**, with a pointer to the
-actual mechanism. This is synthesis of the architectural decisions already
-recorded in `CLAUDE.md`'s Decisions log across every phase, not new design
-work — read that file for the full reasoning behind any entry here.
+actual mechanism.
 
 ## V1 — Architecture, Design and Threat Modeling
 
@@ -24,7 +22,7 @@ work — read that file for the full reasoning behind any entry here.
   `apps/api/src/portal-auth/`.
 - **V1.4 Access control architecture** — Implemented. RBAC (permissions
   checked in guards) **and** Postgres row-level security as an independent
-  second layer — CLAUDE.md's non-negotiable rule #4. RLS is the *primary*
+  second layer — project principle #4 in `CONTRIBUTING.md`. RLS is the *primary*
   defense for portal (customer/broker) principals specifically, since that
   is the first genuinely untrusted-client boundary in this codebase (see
   the [threat model](./threat-model.md)'s Portal section).
@@ -217,10 +215,8 @@ work — read that file for the full reasoning behind any entry here.
   front for production use, rather than this project managing
   ACME/Let's Encrypt for every possible domain setup. `req.secure`
   correctly reflects the real client-facing scheme via `X-Forwarded-Proto`
-  once that proxy is in place (see CLAUDE.md's "Secure cookies over
-  plain HTTP" walkthrough entry for the bug this fixed and why
-  `NODE_ENV === 'production'` was never a safe proxy for "this
-  connection is HTTPS"). No built-in HSTS-preload guidance yet —
+  once that proxy is in place. The production environment setting
+  alone cannot establish whether the connection uses HTTPS. No built-in HSTS-preload guidance yet —
   documented as a gap, not silently assumed solved.
 
 ## V11 — Business Logic
@@ -230,8 +226,7 @@ work — read that file for the full reasoning behind any entry here.
   DB-trigger-enforced, property-tested against 500+ random operation
   sequences per CI run) and round-robin lead assignment (advisory-lock
   serialized, SKIP LOCKED, proven fair under concurrency by a dedicated
-  test). See CLAUDE.md's Phase 3 and Phase 4 decisions for the concurrency
-  bugs these caught during development.
+  test).
 
 ## V12 — Files and Resources
 
@@ -256,7 +251,7 @@ work — read that file for the full reasoning behind any entry here.
 
 - **V14.1 Build and deployment** — Implemented. `sudo ./install-native.sh`
   (`deploy/native/`) from scratch is the only supported production
-  install path (self-hostable-first, CLAUDE.md rule #1) — a systemd
+  install path (self-hostable-first, principle #1 in `CONTRIBUTING.md`) — a systemd
   service behind nginx, talking to a PostgreSQL/Redis the self-hoster
   already runs. There is no container path anywhere in this project: the
   Compose files and Dockerfiles were deleted outright, so nothing here
@@ -292,8 +287,6 @@ work — read that file for the full reasoning behind any entry here.
 This checklist is written by the project's own maintainers/tooling, not an
 independent third-party auditor — treat "Implemented" as "this project's
 own good-faith assessment of its own architecture," not a certification.
-Every entry above points at a real file or a real `CLAUDE.md` decisions-log
-entry that can be checked directly; nothing here should be taken on faith
-where the underlying code is public. See the [threat model](./threat-model.md)
+Check these controls against the referenced code. See the [threat model](./threat-model.md)
 for the honest, explicitly-accepted residual risks this checklist doesn't
 fully capture (plugin trust model, TLS setup automation).

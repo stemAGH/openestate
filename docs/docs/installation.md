@@ -43,8 +43,7 @@ an integration.
   documented target, not a currently-confirmed one**: an earlier session
   claimed to have verified it, but a later session's own attempt to
   re-verify used the same 25.10 box by mistake and never actually touched
-  a 24.04 machine — see CLAUDE.md's decisions log, which says explicitly
-  to treat 24.04 as unverified until it's checked again on a real 24.04
+  a 24.04 machine. Treat 24.04 as unverified until it's checked again on a real 24.04
   box, not assumed from the 25.10 result. The scripts only check that a
   `psql` client is present, never an exact major version, so newer Ubuntu
   releases that ship a newer default PostgreSQL (25.10 ships 17, not 16)
@@ -62,8 +61,7 @@ an integration.
   enough that it had by then caused two separate deployment failures on
   two different platforms. Fixed by replacing it with `@node-rs/argon2`
   — same PHC-format hashes, confirmed cross-compatible with existing
-  stored passwords before the swap, no migration needed. Full trail in
-  `CLAUDE.md`'s decisions log.)
+  stored passwords before the swap, no migration needed.)
 - Architecture: x86_64 (amd64). ARM is not yet officially supported.
 - Minimum: 2 vCPU, 4 GB RAM, 40 GB disk. Recommended for a real company:
   4 vCPU, 8 GB RAM, 80 GB+ disk (grows with document/receipt volume).
@@ -365,8 +363,7 @@ currently running, runs database migrations, then cuts over the
 `/opt/openestate/current` symlink and restarts the service. If the
 post-upgrade healthcheck fails, it automatically rolls the symlink back to
 the previous release and restarts again — but it does **not** attempt to
-undo the database migration (migrations are forward-only by design; see
-`CLAUDE.md`). If you suspect the migration itself broke something, use the
+undo the database migration (migrations are forward-only by design). If you suspect the migration itself broke something, use the
 backup the script took at the start, and don't attempt anything destructive
 without understanding what actually failed first — check
 `journalctl -u openestate-api -n 200`.
