@@ -181,7 +181,11 @@ async function main() {
 
   const customerRole = await systemPrisma.role.findFirstOrThrow({ where: { companyId, slug: 'customer' } });
   const brokerRole = await systemPrisma.role.findFirstOrThrow({ where: { companyId, slug: 'broker' } });
-  const admin = await systemPrisma.user.findFirstOrThrow({ where: { companyId, email: 'admin@demo-realty.com' } });
+  const ownerId = process.env.ADMIN_EMAIL_CHANGE_USER_ID;
+  const admin = await systemPrisma.user.findFirstOrThrow({
+    where: { companyId, ...(ownerId ? { id: ownerId } : { email: 'admin@demo-realty.com' }),
+      role: { isSystem: true, slug: 'super_admin', isPortal: false } },
+  });
 
   console.log('Resetting any previous portal-demo fixture…');
   const maintenancePrisma = createSystemPrismaClient(maintenanceUrl);

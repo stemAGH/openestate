@@ -49,6 +49,7 @@ const rnd = () => Math.random().toString(36).slice(2, 8);
 export async function seedE2eFixture(
   databaseUrlSystem: string,
   opts: {
+    adminId?: string;
     forcePasswordChange?: boolean;
     withPricingMasters?: boolean;
     withPortalTicketSetup?: boolean;
@@ -94,6 +95,7 @@ export async function seedE2eFixture(
     await prisma.user.create({
       data: {
         companyId: company.id,
+        id: opts.adminId,
         email: adminEmail,
         name: 'E2E Admin',
         passwordHash: adminHash,

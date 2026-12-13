@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { E2eFixture } from './seed';
 
 interface AllFixtures {
+  loginEmail: E2eFixture;
   authTwoFactor: E2eFixture;
   mastersCrud: E2eFixture;
   leadStage: E2eFixture;

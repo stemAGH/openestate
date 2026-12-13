@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+export const changeLoginEmailSchema = z.object({
+  email: z.string().trim().email().max(255),
+  currentPassword: z.string().min(1).max(128),
+  code: z.string().regex(/^\d{6}$/).optional(),
+}).strict();
+export type ChangeLoginEmailDto = z.infer<typeof changeLoginEmailSchema>;
+
 export const loginSchema = z
   .object({
     email: z.string().email().max(255),

@@ -1,6 +1,7 @@
 import { AuthzVersionService } from './authz-version.service';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -14,6 +15,7 @@ import { TokenService } from './token.service';
 import { TotpService } from './totp.service';
 import { reserveTotpAttempt, TOTP_ATTEMPTS_CLEARED, TOTP_CLEARED } from './totp-lockout';
 import { authAuditData } from './auth-audit';
+import { SYSTEM_ROLES, type ChangeLoginEmailDto } from '@openestate/shared';
 import type { LoginDto, PasswordResetConfirmDto } from '@openestate/shared';
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -173,7 +175,66 @@ export class AuthService {
       where: { id: userId },
       select: { id: true, email: true, name: true, totpEnabled: true },
     });
-    return user;
+    if (!this.emailOwner(user.id)) return user;
+    const eligible = await this.prisma.user.findFirst({
+      where: { id: user.id, isActive: true, forcePasswordChange: false, applicantId: null, brokerId: null,
+        role: { slug: SYSTEM_ROLES.SUPER_ADMIN, isSystem: true, isActive: true, isPortal: false } },
+      select: { id: true },
+    });
+    return { ...user, canChangeLoginEmail: !!eligible };
+  }
+
+  private emailOwner(id: string) {
+    // Per-install opt-in. A shared demo or another company's super admin cannot opt in through the app.
+    return !!id && process.env.ADMIN_EMAIL_CHANGE_USER_ID === id;
+  }
+
+  async changeLoginEmail(userId: string, companyId: string, dto: ChangeLoginEmailDto) {
+    if (!this.emailOwner(userId)) throw new ForbiddenException('Login email changes are disabled.');
+    const scope = {
+      id: userId, companyId, isActive: true, forcePasswordChange: false,
+      applicantId: null, brokerId: null,
+      role: { companyId, slug: SYSTEM_ROLES.SUPER_ADMIN, isSystem: true, isActive: true, isPortal: false },
+    };
+    const user = await this.prisma.user.findFirst({ where: scope });
+    if (!user?.email || (user.lockedUntil && user.lockedUntil > new Date())) {
+      throw new ForbiddenException('Login email changes are unavailable.');
+    }
+    if (!(await argon2.verify(user.passwordHash, dto.currentPassword))) {
+      throw new BadRequestException('Current password is incorrect.');
+    }
+    if (user.totpEnabled) {
+      await reserveTotpAttempt(this.prisma, user.id);
+      if (!dto.code || !user.totpSecret || !this.totpService.verify(this.totpService.decrypt(user.totpSecret), dto.code)) {
+        throw new BadRequestException('Enter a valid authenticator code.');
+      }
+    }
+    const unavailable = () => new ConflictException('Choose a different login email.');
+    try {
+      const version = await this.tokenService.endSessions(user.id, undefined, async (tx) => {
+        // Staff login resolves email without a company selector. Check all accounts,
+        // including inactive ones, without returning any account details.
+        const taken = await tx.user.findFirst({
+          where: { email: { equals: dto.email, mode: 'insensitive' } }, select: { id: true },
+        });
+        if (taken) throw unavailable();
+        const changed = await tx.user.updateMany({
+          where: { ...scope, email: user.email, authzVersion: user.authzVersion,
+            passwordHash: user.passwordHash, totpSecret: user.totpSecret, totpEnabled: user.totpEnabled },
+          data: { email: dto.email, ...TOTP_ATTEMPTS_CLEARED },
+        });
+        if (changed.count !== 1) throw new ConflictException('Account changed. Sign in again.');
+        await tx.passwordReset.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: new Date() } });
+        await tx.auditLog.create({ data: authAuditData({
+          companyId, actorId: userId, targetUserId: userId,
+          action: 'LOGIN_EMAIL_CHANGED', after: { surface: 'staff', via: 'self' },
+        }) });
+      });
+      await this.authzVersions.publish(user.id, version);
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') throw unavailable();
+      throw error;
+    }
   }
 
   async setupTotp(userId: string) {
