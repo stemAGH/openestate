@@ -10,8 +10,11 @@ Nothing yet. Release notes (draft): [next-release-notes.md](docs/releases/next-r
 ## [0.10.0] - date of the tag
 
 Atomic booking, the unit lock, a new look for the staff app, reworked sales screens,
-the IST day for due and overdue follow-ups, and phone masking. No migrations, no new
-environment variable, no role changes; the birthday-list and broker-report CSVs now
+the IST day for due and overdue follow-ups, and phone masking. No migrations or role changes.
+Private installations may opt in to administrator login email changes with
+`ADMIN_EMAIL_CHANGE_USER_ID`. Native host operators can use a separate,
+local backup and restore console. See the [installation guide](docs/docs/installation.md)
+for setup and data replacement warnings. As part of this release, the birthday-list and broker-report CSVs now
 also need `presales.report.export`. Release notes:
 [v0.10.0-release-notes.md](docs/releases/v0.10.0-release-notes.md).
 

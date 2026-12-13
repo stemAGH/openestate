@@ -160,7 +160,7 @@ The script verifies prerequisites, then:
 6. Installs and starts the `openestate-api` systemd service and the nginx
    site config.
 7. Prints a **randomly generated initial admin password** — shown exactly
-   once, for the fixed seeded login `admin@demo-realty.com`. Copy it
+   once, for the initial seeded login `admin@demo-realty.com`. Copy it
    immediately; it's also visible afterward via
    `journalctl -u openestate-api` if you scroll back far enough, but isn't
    stored in plaintext anywhere. See §8 if you lose it.
@@ -202,7 +202,7 @@ the web and portal apps keep working.
 
 1. Open the URL you configured (e.g. `https://crm.yourcompany.com` or
    `http://your-server-ip/`).
-2. Log in with `admin@demo-realty.com` (the fixed seeded login) and the
+2. Log in with `admin@demo-realty.com` (the initial seeded login) and the
    printed password. You can create additional admin accounts with a real
    email afterward via Settings → Users.
 3. **You will be forced to change your password immediately** — this is
@@ -262,6 +262,25 @@ they're already sane defaults for a real install:
   keep this tight.
 
 ---
+
+### Change the initial administrator login on a private installation
+
+After the initial password change, the host operator can enable **Security → Change
+login email** for one designated system super admin. Leave this disabled on public
+and shared demos. It is disabled by default. A company admin cannot enable it.
+
+1. Verify the owner and company. Copy the existing user's UUID from the end of the
+   **Users → Edit** URL. Put `ADMIN_EMAIL_CHANGE_USER_ID=<that UUID>` in
+   `/etc/openestate/openestate.env` and restart `openestate-api` during maintenance.
+2. The owner signs in and opens Security or the link on their own user form. Enter
+   an address you control twice, your password and the authenticator code if enabled.
+   The app checks address availability but does not send mail or verify the mailbox.
+3. Sign in again with the new address exactly as entered. Other devices must sign in
+   again too. Old password-reset links expire. Account ID, company, role, 2FA and
+   ownership stay intact. Use the new address for the recovery commands in §8.
+4. Remove the setting and restart the service to disable further changes. On a
+   disposable demo, the portal fixture script can also use the same owner UUID
+   from its process environment after a rename.
 
 ## 5. Daily / weekly operations SOP
 
@@ -384,6 +403,65 @@ backup onto a second, non-public server via `restore-native.sh`).
 ---
 
 ## 7. Backups
+
+### Optional backup and restore buttons for the host operator
+
+The **host operator** can open a private maintenance page. It controls **all
+companies**. CRM logins, including super admins, have no access through the
+app. Never grant the web service sudo privileges or expose this page through
+nginx, a public port or a shared demo.
+
+Use only on a trusted, single-host native 0.10.0 installation. This requires
+Python 3.10+, the root-owned trusted source checkout and native scripts, the
+standard systemd unit, PostgreSQL tools and local postgres peer access.
+Use the installer defaults for the database, Redis, uploads and API port.
+Only the standard unquoted env format and known settings are supported.
+For other versions, remote databases, previous CLI backups, changed settings
+or disaster recovery on another server, use the operator procedure below.
+
+1. Schedule downtime. Block other access, writes and outbound delivery, drain
+   jobs and check free space for another full copy. Keep an independent
+   encrypted off-host backup. Do not run concurrent maintenance.
+2. From a private terminal in the trusted checkout, run
+   `sudo /usr/bin/python3 -I /opt/openestate-src/deploy/native/recovery_console.py`.
+   Open `http://127.0.0.1:3947` on the host or via an existing secure,
+   loopback-only tunnel to that port. Enter the terminal code. Anyone with
+   that code and local access can replace all data. It expires after 15 minutes.
+3. Choose **Back up now**. The API and workers stop during the copy. Wait for
+   the checked UTC timestamp. The console stores the database, uploads and
+   secret env file under `/var/backups/openestate-console` (root only).
+   Keep this storage encrypted and manage retention separately. The signing
+   key authenticates copies and does not encrypt them. Keep it private.
+4. To replace data, select the UTC time, choose **Review restore**, check
+   the warning and type the displayed phrase. Cancel if unsure. The console
+   checks its host signature, file hashes, archive entries, exact env file,
+   release directory name and version. Only signed local copies are accepted.
+   It verifies another full backup before dropping the database and replacing
+   uploads. No file upload, SQL input or environment replacement is offered.
+5. Wait for the API, database and Redis health check. Record the safety copy
+   time. Verify sign-in, records, balances and files. Users, password hashes
+   and sessions can revert. Redis queues and external deliveries do not roll
+   back. Reconcile jobs and revoke stale access before reopening. To undo a
+   completed restore, review and restore its safety copy. If interrupted or
+   unhealthy, keep access blocked, inspect the terminal, service logs and
+   private bundles, and use the native procedure below with a verified copy.
+   A partial restore may leave the service stopped.
+6. Lock the page and exit the terminal process with Ctrl+C once idle.
+   After changing the admin email, remember that restoring a previous database
+   can also restore the previous login address. Changing the owner setting or
+   any other env content invalidates prior console copies for this UI. Make a
+   fresh backup after a configuration change.
+   Locking the page clears the browser session only. Stop the process to
+   invalidate the code immediately.
+
+To rehearse without an installation, run
+`RECOVERY_BROWSER=1 python3 deploy/native/test_recovery_console.py` from
+the repo as a non-root user with PostgreSQL server tools on PATH and the
+workspace Playwright Chromium installed. It creates a temporary socket-only
+cluster, uses synthetic data and substitutes systemd, sudo and health checks.
+Omit `RECOVERY_BROWSER=1` for the database-only tests.
+
+### Native command-line backups and recovery
 
 ```bash
 # Anytime, from deploy/native/

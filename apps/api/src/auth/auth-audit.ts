@@ -18,6 +18,7 @@ export type AuthAuditAction =
   | 'TOTP_ENABLED'
   | 'TOTP_DISABLED'
   | 'TOTP_RESET_BY_ADMIN'
+  | 'LOGIN_EMAIL_CHANGED'
   | 'PASSWORD_CHANGED'
   | 'PASSWORD_RESET_USED';
 

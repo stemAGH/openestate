@@ -1,0 +1,16 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #f4f7fa; color: #1b3143; font: 16px/1.5 system-ui, sans-serif }
+main { max-width: 620px; margin: auto; padding: 24px 16px 48px }
+header { display: flex; justify-content: space-between; color: #125b54; font-weight: 700 }
+span { font-size: 14px }
+h1 { font-size: 1.8rem; letter-spacing: -.04em }
+h2 { margin: 0; font-size: 1.15rem }
+section { padding: 20px; background: white; border: 1px solid #d6e0e7; border-radius: 12px; margin-bottom: 16px }
+p { overflow-wrap: anywhere }
+input, select, button { width: 100%; font: inherit; padding: 11px; border-radius: 7px; border: 1px solid #889ca9; margin-top: 10px }
+button { background: #125b54; color: white; font-weight: 600; cursor: pointer; border: 0 }
+button:disabled { opacity: .55; cursor: default }
+#confirm { color: #8f2516 }
+#restore { background: #a62818 }
+#cancel, #close { background: #e1e9ef; color: #132e45 }
+#status { font-weight: 600 }

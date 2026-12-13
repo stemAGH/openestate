@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { defineConfig } from '@playwright/test';
 
 // Dedicated ports, distinct from a developer's own `pnpm dev` (api:3000,
@@ -43,6 +44,8 @@ const REDIS_URL = process.env.REDIS_TEST_URL ?? 'redis://localhost:6379';
 // services (PanEncryptionService, TotpService) throw at boot otherwise.
 const HARNESS_HEX_KEY = 'ab'.repeat(32);
 
+export const EMAIL_OWNER_ID = process.env.E2E_EMAIL_OWNER_ID ??= randomUUID();
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: false, // tests share one seeded fixture company; keep runs serial and simple
@@ -71,6 +74,7 @@ export default defineConfig({
       timeout: 120_000,
       reuseExistingServer: !process.env.CI,
       env: {
+        ADMIN_EMAIL_CHANGE_USER_ID: EMAIL_OWNER_ID,
         NODE_ENV: 'production', // deliberate — see below
         PORT: String(API_PORT),
         DATABASE_URL: DATABASE_URL_APP,
