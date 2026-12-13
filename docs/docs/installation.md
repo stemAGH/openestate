@@ -160,7 +160,7 @@ The script verifies prerequisites, then:
 6. Installs and starts the `openestate-api` systemd service and the nginx
    site config.
 7. Prints a **randomly generated initial admin password** — shown exactly
-   once, for the fixed seeded login `admin@demo-realty.com`. Copy it
+   once, for the initial seeded login `admin@demo-realty.com`. Copy it
    immediately; it's also visible afterward via
    `journalctl -u openestate-api` if you scroll back far enough, but isn't
    stored in plaintext anywhere. See §8 if you lose it.
@@ -202,7 +202,7 @@ the web and portal apps keep working.
 
 1. Open the URL you configured (e.g. `https://crm.yourcompany.com` or
    `http://your-server-ip/`).
-2. Log in with `admin@demo-realty.com` (the fixed seeded login) and the
+2. Log in with `admin@demo-realty.com` (the initial seeded login) and the
    printed password. You can create additional admin accounts with a real
    email afterward via Settings → Users.
 3. **You will be forced to change your password immediately** — this is
@@ -262,6 +262,25 @@ they're already sane defaults for a real install:
   keep this tight.
 
 ---
+
+### Change the initial administrator login on a private installation
+
+After the initial password change, the host operator can enable **Security → Change
+login email** for one designated system super admin. Leave this disabled on public
+and shared demos. It is disabled by default. A company admin cannot enable it.
+
+1. Verify the owner and company. Copy the existing user's UUID from the end of the
+   **Users → Edit** URL. Put `ADMIN_EMAIL_CHANGE_USER_ID=<that UUID>` in
+   `/etc/openestate/openestate.env` and restart `openestate-api` during maintenance.
+2. The owner signs in and opens Security or the link on their own user form. Enter
+   an address you control twice, your password and the authenticator code if enabled.
+   The app checks address availability but does not send mail or verify the mailbox.
+3. Sign in again with the new address exactly as entered. Other devices must sign in
+   again too. Old password-reset links expire. Account ID, company, role, 2FA and
+   ownership stay intact. Use the new address for the recovery commands in §8.
+4. Remove the setting and restart the service to disable further changes. On a
+   disposable demo, the portal fixture script can also use the same owner UUID
+   from its process environment after a rename.
 
 ## 5. Daily / weekly operations SOP
 

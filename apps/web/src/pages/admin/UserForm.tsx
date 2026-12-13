@@ -148,6 +148,9 @@ export default function UserForm() {
   );
   const [totpResetMessage, setTotpResetMessage] = useState('');
   const isSelf = !!currentUser && currentUser.sub === id;
+  const { data: me } = useQuery<{ canChangeLoginEmail?: boolean }>({
+    queryKey: ['auth', 'me'], queryFn: () => api('/auth/me'), enabled: isSelf,
+  });
 
   const onSubmit = async (data: CreateUserDto) => {
     setError('');
@@ -200,6 +203,9 @@ export default function UserForm() {
             // reach the resolver or the submitted payload.
             <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">
               {existingUser?.email as string}
+              {isSelf && me?.canChangeLoginEmail && (
+                <Link to="/settings#login-email" className="block text-blue-700 underline">Change login email in Security</Link>
+              )}
             </p>
           ) : (
             <input
