@@ -9,15 +9,60 @@ interface Me {
   email: string;
   name: string;
   totpEnabled: boolean;
+  canChangeLoginEmail?: boolean;
 }
 
 export default function Settings() {
   return (
     <div className="max-w-lg space-y-6">
       <h1 className="page-title">Security</h1>
+      <LoginEmailCard />
       <ChangePasswordCard />
       <TwoFactorCard />
     </div>
+  );
+}
+
+function LoginEmailCard() {
+  const { data: me } = useQuery<Me>({ queryKey: ['auth', 'me'], queryFn: () => api('/auth/me') });
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  if (!me?.canChangeLoginEmail) return null;
+
+  return (
+    <section id="login-email" className="rounded-lg border border-slate-200 bg-white p-4">
+      <h2 className="font-medium text-slate-900">Change login email</h2>
+      <p className="mt-1 break-all text-sm">{me.email}</p>
+      <p className="mt-2 text-sm">Use an address you control. This signs you out on all devices and expires password reset links. Your password and account stay the same.</p>
+      <form className="mt-3 space-y-3" onSubmit={async (event) => {
+        event.preventDefault();
+        if (pending) return;
+        const fields = new FormData(event.currentTarget);
+        const email = String(fields.get('email')).trim();
+        if (email !== String(fields.get('repeat')).trim()) return setError('The email addresses must match.');
+        setError('');
+        setPending(true);
+        try {
+          await api('/auth/change-login-email', {
+            method: 'POST',
+            body: JSON.stringify({ email, currentPassword: fields.get('password'), code: fields.get('code') ?? undefined }),
+          });
+          window.location.replace('/login');
+        } catch (err) {
+          setError((err as Error).message);
+          setPending(false);
+        }
+      }}>
+        <label className="block text-sm">New login email<input className="mt-1 input" type="email" name="email" required maxLength={255} /></label>
+        <label className="block text-sm">Repeat login email<input className="mt-1 input" type="email" name="repeat" required maxLength={255} /></label>
+        <label className="block text-sm">Verify current password<input className="mt-1 input" type="password" autoComplete="current-password" name="password" required /></label>
+        {me.totpEnabled && <label className="block text-sm">Authenticator code<input className="mt-1 input" inputMode="numeric" autoComplete="one-time-code" name="code" pattern="[0-9]{6}" required /></label>}
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <button type="submit" disabled={pending} className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+          {pending ? 'Saving…' : 'Change email and sign out'}
+        </button>
+      </form>
+    </section>
   );
 }
 

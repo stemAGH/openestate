@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { seedE2eFixture } from './fixtures/seed';
 import { seedVisualFixture } from './fixtures/visual';
-import { DATABASE_URL_SYSTEM } from './playwright.config';
+import { DATABASE_URL_SYSTEM, EMAIL_OWNER_ID } from './playwright.config';
 
 // Runs once before any spec. Precondition (not started here, matching
 // apps/api's own vitest.config.ts contract): the disposable test Postgres
@@ -22,6 +22,7 @@ import { DATABASE_URL_SYSTEM } from './playwright.config';
 // than sharing one.
 export default async function globalSetup() {
   const fixtures = {
+    loginEmail: await seedE2eFixture(DATABASE_URL_SYSTEM, { adminId: EMAIL_OWNER_ID }),
     authTwoFactor: await seedE2eFixture(DATABASE_URL_SYSTEM, { forcePasswordChange: true }),
     mastersCrud: await seedE2eFixture(DATABASE_URL_SYSTEM),
     // Its own company: lead-stage.spec.ts briefly makes a new stage the

@@ -1,0 +1,156 @@
+"""Run as a non-root user with PostgreSQL server tools on PATH."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+import unittest
+from unittest.mock import patch
+
+import recovery_console as rc
+
+
+class ConsoleTest(unittest.TestCase):
+    def setUp(self):
+        if os.geteuid() == 0:
+            self.skipTest('Use a non-root user for the private initdb cluster')
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name).resolve()
+        self.addCleanup(os.umask, os.umask(0o077))
+        pg = base / 'pg'
+        env = dict(PATH=f"{base}:{os.environ['PATH']}", PGHOST=str(base),
+                   PGPORT='55427', PGUSER='postgres', LANG='C',
+                   LD_LIBRARY_PATH=os.environ.get('LD_LIBRARY_PATH', ''))
+        subprocess.run(['initdb', '-U', 'postgres', '-A', 'trust', '-D', pg],
+                       env=env, check=True, stdout=subprocess.DEVNULL)
+        ctl = ['pg_ctl', '-D', pg]
+        subprocess.run([*ctl, '-o', "-h '' -k " + str(base) + " -p 55427",
+                        '-l', base / 'log', 'start'], check=True, env=env)
+        self.addCleanup(subprocess.run, [*ctl, 'stop', '-m', 'fast'], env=env, check=True)
+        # The synthetic URL is only for layout validation. Route every database
+        # command to the private Unix socket, with no TCP listener or fallback.
+        for name, script in {
+            'sudo': 'test "$1 $2 $3" = "-u postgres true" && exit 0\n'
+                    'test "$1 $2 $3" = "-u postgres psql" || exit 1\nshift 2\nexec "$@"',
+            'systemctl': 'echo "$@" >> "$PGHOST/services"',
+            'pg_dump': f'exec "{shutil.which("pg_dump")}" -h "$PGHOST" -U openestate_system -d openestate',
+        }.items():
+            (base / name).write_text('#!/bin/sh\nset -eu\n' + script + '\n')
+            (base / name).chmod(0o700)
+        patched = patch.multiple(rc, ENV=base/'openestate.env', UPLOADS=base/'uploads',
+                                 VAULT=base/'vault', CURRENT=base/'current', CLEAN_ENV=env,
+                                 healthy=lambda: None)
+        patched.start()
+        self.addCleanup(patched.stop)
+        (rc.CURRENT / 'api').mkdir(parents=True)
+        (rc.CURRENT / 'api/package.json').write_text('{"version":"0.10.0"}')
+        rc.UPLOADS.mkdir()
+        rc.ENV.write_text('PAN_ENCRYPTION_KEY=test\nTOTP_ENCRYPTION_KEY=test\n'
+                          'PLUGIN_SECRET_ENCRYPTION_KEYS=1:test\n'
+                          'PORT=3000\nREDIS_URL=redis://localhost:6379\n'
+                          'DATABASE_URL=postgresql://openestate_app:test@localhost:5432/openestate\n'
+                          'DATABASE_URL_SYSTEM=postgresql://openestate_system:test@localhost:5432/openestate\n'
+                          f'UPLOADS_DIR={rc.UPLOADS}\n')
+        rc.command(rc.HERE / 'setup-database.sh', '--env-file', rc.ENV)
+        self.sql("CREATE TABLE companies (name text); INSERT INTO companies VALUES ('A'), ('B');"
+                 "GRANT SELECT ON companies TO openestate_system")
+        self.file = rc.UPLOADS / 'fixture.txt'
+        self.file.write_text('original')
+        self.console = rc.Recovery()
+        self.addCleanup(self.console.lock.close)
+
+    def sql(self, statement):
+        return rc.command('psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-d', 'openestate',
+                          '-c', statement).strip()
+
+    def change(self):
+        self.sql("INSERT INTO companies VALUES ('C')")
+        self.file.write_text('changed')
+
+    def check_state(self, changed):
+        self.assertEqual(self.sql('SELECT name FROM companies ORDER BY name'),
+                         'A\nB\nC' if changed else 'A\nB')
+        self.assertEqual(self.file.read_text(), 'changed' if changed else 'original')
+
+    def request(self, stamp):
+        return dict(action='restore', stamp=stamp, confirmation='RESTORE openestate ' + stamp)
+
+    def test_roundtrip(self):
+        self.console.operate(dict(action='backup'))
+        original, = self.console.listing()
+        self.change()
+        time.sleep(1.1)
+        self.console.operate(self.request(original))
+        self.check_state(False)
+        safety, _ = self.console.listing()
+        time.sleep(1.1)
+        self.console.operate(self.request(safety))
+        self.check_state(True)
+
+    @unittest.skipUnless(os.getenv('RECOVERY_BROWSER') == '1', 'optional Playwright check')
+    def test_browser(self):
+        with rc.HTTPServer(('127.0.0.1', 0), rc.Handler) as server:
+            server.host = '127.0.0.1:' + str(server.server_port)
+            server.recovery = self.console
+            server.credential = b'Bearer disposable-test-only'
+            server.expiry = time.monotonic() + 180
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+
+            def exercise(action, width):
+                subprocess.run(['node', rc.HERE / 'test-recovery-browser.cjs',
+                                server.host, action, str(width)], check=True, timeout=50)
+
+            try:
+                exercise('backup', 1280)
+                self.change()
+                exercise('restore', 390)
+                self.check_state(False)
+                exercise('restore', 1280)
+                self.check_state(True)
+                exercise('backup', 390)
+                self.assertEqual(len(self.console.listing()), 4)
+            finally:
+                server.shutdown()
+                thread.join()
+
+    def test_refusals(self):
+        (rc.UPLOADS / 'link').symlink_to(self.file)
+        with self.assertRaises(ValueError):
+            self.console.backup()
+        (rc.UPLOADS / 'link').unlink()
+        self.assertEqual(self.console.listing(), [])
+        time.sleep(1.1)
+        original = self.console.backup()
+        self.change()
+        for data in [self.request('../other'), dict(self.request(original), confirmation=''),
+                     dict(self.request(original), path='/tmp'), dict(action='upload')]:
+            with self.assertRaises(ValueError):
+                self.console.operate(data)
+        with patch.object(self.console, 'backup', side_effect=OSError):
+            with self.assertRaises(OSError):
+                self.console.operate(self.request(original))
+        self.assertTrue((rc.VAULT.parent/'services').read_text().endswith('start openestate-api\n'))
+        with patch.object(self.console, 'key', os.urandom(32)):
+            with self.assertRaises(ValueError):
+                self.console.verify(original)
+        env = rc.ENV.read_text()
+        for content in [env + '# new config', env.replace('localhost', 'remote'), env + 'PG_HOST=remote\n']:
+            rc.ENV.write_text(content)
+            with self.assertRaises(ValueError):
+                self.console.verify(original)
+        rc.ENV.write_text(env)
+        (rc.VAULT / original / 'db.sql').write_text('invalid')
+        with self.assertRaises(ValueError):
+            self.console.operate(self.request(original))
+        (rc.CURRENT / 'api/package.json').write_text('{"version":"0.9.1"}')
+        with self.assertRaises(ValueError):
+            rc.scope()
+        self.check_state(True)
+
+
+if __name__ == '__main__':
+    unittest.main()
