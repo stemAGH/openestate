@@ -38,7 +38,7 @@ implying a guarantee the architecture doesn't make.
 
 | Threat | Mitigation | Residual risk |
 |---|---|---|
-| **Tampering** — duplicate/unfair lead assignment under concurrency | Per-project advisory lock (`pg_advisory_xact_lock`) serializes the pick-and-claim critical section; proven fair under 50-concurrent-claim load by a dedicated test | Advisory-lock key is a 32-bit hash of `projectId` alone — a rare cross-project hash collision would serialize two unrelated projects against each other (a latency footgun, never a correctness bug — see CLAUDE.md's Phase 3 decisions for why this is accepted, not fixed, at current scale) |
+| **Tampering** — duplicate/unfair lead assignment under concurrency | Per-project advisory lock (`pg_advisory_xact_lock`) serializes the pick-and-claim critical section; proven fair under 50-concurrent-claim load by a dedicated test | Advisory-lock key is a 32-bit hash of `projectId` alone — a rare cross-project hash collision would serialize two unrelated projects against each other (a latency footgun, never a correctness bug — accepted at current scale) |
 | **Repudiation** — disputed consent for outbound communication | `ApplicantConsent` is an append-only ledger, not a mutable flag — consent state at any past timestamp is reconstructible | None significant |
 | **Information Disclosure** — inbound lead API key compromise | Keys are SHA-256 hashed at rest (never stored/logged in plaintext), scoped per-key rate limits, `@Public()` route has no other privileged surface reachable | A leaked API key can create leads (and consume that key's dedicated rate-limit budget) until revoked — no automatic anomaly detection on unusual submission volume yet |
 

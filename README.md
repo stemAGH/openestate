@@ -127,8 +127,7 @@ is the documented target and is exercised by CI's `native-install` job on
 independently reconfirmed since an earlier session's own claim of having
 done one — treat 24.04 as unverified until it's re-checked on a real box
 rather than assuming that claim still holds (see §2 of the
-[Installation Guide](docs/docs/installation.md) and CLAUDE.md's decisions
-log for the same caveat). Other distributions are unverified.
+[Installation Guide](docs/docs/installation.md)). Other distributions are unverified.
 
 This creates a dedicated `openestate` system user, builds the app from
 source, sets up the database roles, installs a systemd service
@@ -223,7 +222,7 @@ deploy/native/  Native install: install-native.sh, systemd unit, nginx
 docs/           Docusaurus site: install, admin, API, plugin dev
 ```
 
-See [CLAUDE.md](CLAUDE.md) for the full set of architectural and security
+See [the project constitution](CONTRIBUTING.md#project-constitution) for the full set of architectural and security
 rules this project is built against — multi-tenancy, the ledger model,
 India-specific compliance handling, and the plugin boundary.
 

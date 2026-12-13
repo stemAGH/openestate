@@ -2,7 +2,7 @@
 
 First-party plugins live here as npm workspace packages (`plugins/<name>`).
 The plugin architecture (manifest, config schema, lifecycle hooks, scoped
-service API) ships in Phase 7 — see the project `CLAUDE.md` for the
+service API) ships in Phase 7 — see the [project constitution](../CONTRIBUTING.md#project-constitution) for the
 extensibility principles this design must satisfy.
 
 Planned first-party plugins:

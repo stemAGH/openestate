@@ -101,7 +101,7 @@ an optional setting, `TOTP_VERIFY_THROTTLE_LIMIT`.
 
 ## Project security posture
 
-See [CLAUDE.md](CLAUDE.md) for the security rules every change in this repo
+See [CONTRIBUTING.md](CONTRIBUTING.md#security-rules) for the security rules every change in this repo
 must follow: input validation, RBAC + Postgres row-level security,
 append-only financial ledgers, PAN encryption at rest, audit logging, and
 more. A formal OWASP ASVS L2 self-checklist and a STRIDE threat model per
