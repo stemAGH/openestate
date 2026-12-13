@@ -385,6 +385,61 @@ backup onto a second, non-public server via `restore-native.sh`).
 
 ## 7. Backups
 
+### Optional backup and restore buttons for the host operator
+
+The **host operator** can open a private maintenance page. It controls **all
+companies**. CRM logins, including super admins, have no access through the
+app. Never grant the web service sudo privileges or expose this page through
+nginx, a public port or a shared demo.
+
+Use only on a trusted, single-host native 0.10.0 installation. This requires
+Python 3.10+, the root-owned trusted source checkout and native scripts, the
+standard systemd unit, PostgreSQL tools and local postgres peer access.
+Use the installer defaults for the database, Redis, uploads and API port.
+Only the standard unquoted env format and known settings are supported.
+For other versions, remote databases, previous CLI backups, changed settings
+or disaster recovery on another server, use the operator procedure below.
+
+1. Schedule downtime. Block other access, writes and outbound delivery, drain
+   jobs and check free space for another full copy. Keep an independent
+   encrypted off-host backup. Do not run concurrent maintenance.
+2. From a private terminal in the trusted checkout, run
+   `sudo /usr/bin/python3 -I /opt/openestate-src/deploy/native/recovery_console.py`.
+   Open `http://127.0.0.1:3947` on the host or via an existing secure,
+   loopback-only tunnel to that port. Enter the terminal code. Anyone with
+   that code and local access can replace all data. It expires after 15 minutes.
+3. Choose **Back up now**. The API and workers stop during the copy. Wait for
+   the checked UTC timestamp. The console stores the database, uploads and
+   secret env file under `/var/backups/openestate-console` (root only).
+   Keep this storage encrypted and manage retention separately. The signing
+   key authenticates copies and does not encrypt them. Keep it private.
+4. To replace data, select the UTC time, choose **Review restore**, check
+   the warning and type the displayed phrase. Cancel if unsure. The console
+   checks its host signature, file hashes, archive entries, exact env file,
+   release directory name and version. Only signed local copies are accepted.
+   It verifies another full backup before dropping the database and replacing
+   uploads. No file upload, SQL input or environment replacement is offered.
+5. Wait for the API, database and Redis health check. Record the safety copy
+   time. Verify sign-in, records, balances and files. Users, password hashes
+   and sessions can revert. Redis queues and external deliveries do not roll
+   back. Reconcile jobs and revoke stale access before reopening. To undo a
+   completed restore, review and restore its safety copy. If interrupted or
+   unhealthy, keep access blocked, inspect the terminal, service logs and
+   private bundles, and use the native procedure below with a verified copy.
+   A partial restore may leave the service stopped.
+6. Lock the page and exit the terminal process with Ctrl+C once idle.
+   Locking the page clears the browser session only. Stop the process to
+   invalidate the code immediately.
+
+To rehearse without an installation, run
+`RECOVERY_BROWSER=1 python3 deploy/native/test_recovery_console.py` from
+the repo as a non-root user with PostgreSQL server tools on PATH and the
+workspace Playwright Chromium installed. It creates a temporary socket-only
+cluster, uses synthetic data and substitutes systemd, sudo and health checks.
+Omit `RECOVERY_BROWSER=1` for the database-only tests.
+
+### Native command-line backups and recovery
+
 ```bash
 # Anytime, from deploy/native/
 sudo ./backup-native.sh
