@@ -11,6 +11,7 @@ interface NavLeaf {
   label: string;
   to: string;
   perm?: string;
+  additionalPerm?: string;
 }
 
 interface NavSection {
@@ -72,6 +73,7 @@ const SECTIONS: NavSection[] = [
       { label: 'Letter Templates', to: '/admin/letter-templates', perm: PERMISSIONS.ADMIN_MASTER_READ },
       { label: 'Lead Stages', to: '/admin/lead-stages', perm: PERMISSIONS.ADMIN_MASTER_READ },
       { label: 'Company Config', to: '/admin/config', perm: PERMISSIONS.ADMIN_CONFIG_READ },
+      { label: 'Export Company Data', to: '/admin/data-export', perm: PERMISSIONS.ADMIN_COMPANY_EXPORT, additionalPerm: PERMISSIONS.ADMIN_TEAM_SCOPE_ALL },
       { label: 'Audit Log', to: '/admin/audit', perm: PERMISSIONS.ADMIN_AUDIT_READ },
       { label: 'Plugins', to: '/admin/plugins', perm: PERMISSIONS.ADMIN_PLUGIN_READ },
       { label: 'Webhooks', to: '/admin/webhooks', perm: PERMISSIONS.ADMIN_WEBHOOK_READ },
@@ -188,7 +190,7 @@ export default function AppShell() {
     });
   }, []);
 
-  const visibleItems = (items: NavLeaf[]) => items.filter((i) => !i.perm || hasPermission(i.perm));
+  const visibleItems = (items: NavLeaf[]) => items.filter((i) => (!i.perm || hasPermission(i.perm)) && (!i.additionalPerm || hasPermission(i.additionalPerm)));
 
   /**
    * Open when: the user has explicitly toggled it (their choice always

@@ -106,6 +106,17 @@ sudo ./reset-admin-password.sh --email admin@example.com --clear-2fa
 
 These are staff account recovery commands, not a database reset. Use the in-app recovery actions for customer or broker accounts. Do not reinstall or purge the app to recover a login.
 
+### Export company records for migration
+
+Company administrators can open **Admin → Export Company Data** to download a CSV ZIP.
+The included field guide and manifest explain how to match rows by ID, read dates and amounts,
+and see which datasets were exported. Downloads are recorded in the audit log. Store exports
+securely; they contain customer and financial information.
+
+The ZIP includes document metadata, not uploaded files, credentials, or a restorable database.
+Use [Backup & Restore](docs/docs/installation.md) for whole-server recovery. The first CSV export
+supports up to 32 MiB of CSV content and fails without returning a partial file if it exceeds this limit.
+
 ### Local development (dev servers, not a production install)
 
 ```bash

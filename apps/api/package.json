@@ -38,6 +38,7 @@
     "exceljs": "^4.4.0",
     "helmet": "^8.0.0",
     "ioredis": "^5.4.2",
+    "jszip": "3.10.1",
     "multer": "^2.2.0",
     "nestjs-pino": "^4.3.1",
     "nestjs-zod": "^4.3.1",
