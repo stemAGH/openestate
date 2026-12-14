@@ -357,6 +357,7 @@ export interface WithTenantTxOptions {
    * known high-concurrency burst can still raise it further per call.
    */
   maxWait?: number;
+  isolationLevel?: Prisma.TransactionIsolationLevel;
 }
 
 /**
@@ -415,6 +416,6 @@ export async function withTenantTx<T>(
       // wrote no audit row (53 call sites, until v0.7.1).
       return tenantTxContext.run({ tx, companyId }, async () => await fn(tx));
     },
-    { timeout: options?.timeout ?? 10_000, maxWait: options?.maxWait ?? 10_000 },
+    { timeout: options?.timeout ?? 10_000, maxWait: options?.maxWait ?? 10_000, isolationLevel: options?.isolationLevel },
   );
 }

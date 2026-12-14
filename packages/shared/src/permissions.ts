@@ -2,6 +2,7 @@ export const PERMISSIONS = {
   // ── Admin ──────────────────────────────────────────
   ADMIN_COMPANY_READ: 'admin.company.read',
   ADMIN_COMPANY_UPDATE: 'admin.company.update',
+  ADMIN_COMPANY_EXPORT: 'admin.company.export',
   ADMIN_USER_READ: 'admin.user.read',
   ADMIN_USER_CREATE: 'admin.user.create',
   ADMIN_USER_UPDATE: 'admin.user.update',
