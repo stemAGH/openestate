@@ -8,7 +8,7 @@ OpenEstate is AGPL-3.0 licensed. Install it natively on your own server —
 your own PostgreSQL and Redis, a systemd service, standard Linux paths —
 like you would Zabbix or Wazuh, not a stack of containers you don't control.
 
-**Latest release: [v0.10.0](https://github.com/stemAGH/openestate/releases/tag/v0.10.0).** This release adds atomic booking and unit locking, refreshed staff and sales screens, and optional private-admin email changes and a host-only backup and restore console. See the [changelog](CHANGELOG.md) for earlier releases and the [known gaps](docs/docs/features-and-usage.md#known-gaps-before-you-run-a-real-project-on-this) before onboarding a real project.
+**Latest release: [v0.10.1](https://github.com/stemAGH/openestate/releases/tag/v0.10.1).** This release adds a company data export (CSV ZIP), a live staff clock, and app version information in Settings. See the [changelog](CHANGELOG.md) for earlier releases and the [known gaps](docs/docs/features-and-usage.md#known-gaps-before-you-run-a-real-project-on-this) before onboarding a real project.
 
 ## Why OpenEstate
 
@@ -60,7 +60,7 @@ sudo apt-get install -y redis-server nginx
 not writable by a normal user.
 
 ```bash
-sudo git clone --branch v0.10.0 https://github.com/stemAGH/openestate.git /opt/openestate-src
+sudo git clone --branch v0.10.1 https://github.com/stemAGH/openestate.git /opt/openestate-src
 cd /opt/openestate-src/deploy/native
 sudo ./install-native.sh --server-name crm.yourcompany.com
 ```
@@ -80,11 +80,11 @@ first-login checklist, backups, upgrades, and troubleshooting.
 
 ### Upgrade an existing native install
 
-Read the [v0.10.0 release notes](https://github.com/stemAGH/openestate/releases/tag/v0.10.0) first. For a live server, verify that you can restore a backup before upgrading, and test the upgrade on a separate copy if possible. Run this on the OpenEstate server (use your actual source checkout path if different):
+Read the [v0.10.1 release notes](https://github.com/stemAGH/openestate/releases/tag/v0.10.1) first. For a live server, verify that you can restore a backup before upgrading, and test the upgrade on a separate copy if possible. Run this on the OpenEstate server (use your actual source checkout path if different):
 
 ```bash
 cd /opt/openestate-src/deploy/native
-sudo ./upgrade-native.sh --ref v0.10.0
+sudo ./upgrade-native.sh --ref v0.10.1
 ```
 
 The upgrade takes a pre-upgrade backup by default. After it finishes, verify that you can sign in and open existing records and uploads. If you need to roll back, follow the [Installation Guide](docs/docs/installation.md) to restore the pre-upgrade backup rather than passing an older tag. A restore replaces data for every company, including changes made since the backup.

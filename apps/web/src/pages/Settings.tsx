@@ -19,6 +19,10 @@ export default function Settings() {
       <LoginEmailCard />
       <ChangePasswordCard />
       <TwoFactorCard />
+      <section className="rounded-lg border border-slate-200 bg-white p-4">
+        <h2 className="font-medium text-slate-900">About OpenEstate</h2>
+        <p className="mt-1 text-sm text-slate-600">App version: {__OPENESTATE_VERSION__}</p>
+      </section>
     </div>
   );
 }
