@@ -5,7 +5,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Nothing yet. Release notes (draft): [next-release-notes.md](docs/releases/next-release-notes.md).
+Release notes (draft): [next-release-notes.md](docs/releases/next-release-notes.md).
+
+### Added
+
+- The staff header shows a live clock in the device's local time. Settings
+  shows the running staff app's version under About OpenEstate.
 
 ## [0.10.0] - date of the tag
 

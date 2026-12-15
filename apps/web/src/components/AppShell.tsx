@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { PERMISSIONS } from '@openestate/shared';
 import { ChevronRight, Menu } from 'lucide-react';
 import { IconButton } from '../ui';
+import DigitalClock from './DigitalClock';
 
 interface NavLeaf {
   label: string;
@@ -317,7 +318,8 @@ export default function AppShell() {
             icon={<Menu aria-hidden="true" className="h-5 w-5" />}
           />
           <div className="flex-1" />
-          <span className="text-sm text-slate-500 hidden sm:inline">{user?.email}</span>
+          <span className="hidden min-w-0 truncate text-sm text-slate-500 sm:inline">{user?.email}</span>
+          <DigitalClock />
         </header>
 
         <GstConfigBanner />
