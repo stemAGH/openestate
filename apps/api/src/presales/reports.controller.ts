@@ -10,7 +10,7 @@ import { ReportsService, type ReportScope, type DateRange } from './reports.serv
 import { TeamScopeService } from '../team-scope/team-scope.service';
 import { toCsv } from './csv.util';
 import { streamCsv } from '../reports/csv-stream.util';
-import { maskColumn, requireExport } from '../reports/export-gate';
+import { maskColumn, maskStreamColumn, requireExport } from '../reports/export-gate';
 
 // Exported at module scope (not just used inline) because a controller-
 // method-direct-call test bypasses Nest's validation pipe entirely — only
@@ -180,10 +180,10 @@ export class ReportsController {
     const gen = this.reportsService.inquiriesExport(user.companyId, scope, this.range(q), q.projectId, definitions);
     if (q.format === 'csv') {
       const rowCount = await this.reportsService.inquiriesExportCount(user.companyId, scope, this.range(q), q.projectId);
-      return this.streamRespond(user, req, res, 'inquiries-export', q, headers, rowCount, gen);
+      return this.streamRespond(user, req, res, 'inquiries-export', q, headers, rowCount,
+        user.canRevealContactPhones ? gen : maskStreamColumn(gen, headers.indexOf('Applicant Phone')));
     }
-    // On screen it is a list view: the phone column is masked. The CSV
-    // above (export permission, audited) keeps the full number.
+    // Lists are always masked; CSV requires export and phone access to return full numbers.
     res.json(maskColumn(await collect(gen), headers.indexOf('Applicant Phone')));
   }
 

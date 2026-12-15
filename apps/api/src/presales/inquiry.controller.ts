@@ -54,15 +54,17 @@ export class InquiryController {
   })
   async findAll(@Query() query: InquiryListQueryDto, @Req() req: Request) {
     const user = req.user as JwtPayload;
-    return this.inquiryService.findAll(user.companyId, query, await this.scopeFor(user));
+    const page = await this.inquiryService.findAll(user.companyId, query, await this.scopeFor(user));
+    return { ...page, data: page.data.map((row) => ({ ...row, canRevealContactPhones: user.canRevealContactPhones === true })) };
   }
 
   @Get('my-day')
   @RequirePermissions(PERMISSIONS.PRESALES_INQUIRY_READ)
   @ApiOperation({ summary: "Today's and overdue follow-ups assigned to me" })
-  myDay(@Req() req: Request) {
+  async myDay(@Req() req: Request) {
     const user = req.user as JwtPayload;
-    return this.inquiryService.myDay(user.companyId, user.sub);
+    const rows = await this.inquiryService.myDay(user.companyId, user.sub);
+    return rows.map((row) => ({ ...row, canRevealContactPhones: user.canRevealContactPhones === true }));
   }
 
   @Get(':id')

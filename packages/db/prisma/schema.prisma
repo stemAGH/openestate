@@ -131,6 +131,7 @@ model User {
   name                String  @db.VarChar(255)
   phone               String? @db.VarChar(20)
   roleId              String  @map("role_id") @db.Uuid
+  revealContactPhones Boolean? @map("reveal_contact_phones")
   isActive            Boolean @default(true) @map("is_active")
   forcePasswordChange Boolean @default(true) @map("force_password_change")
   // Manager hierarchy (v0.4): scalar FK + DB-level constraint, not a Prisma

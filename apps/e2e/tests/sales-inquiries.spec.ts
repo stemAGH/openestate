@@ -29,6 +29,7 @@ test.beforeAll(async () => {
     org = await seedOrgChart(prisma, fixture.companyId);
     const rep = await prisma.user.findFirstOrThrow({ where: { companyId: fixture.companyId, email: org.repEmail } });
     let n = 0;
+    await prisma.user.update({ where: { id: rep.id }, data: { revealContactPhones: true } });
     const mk = async (name: string, status: 'OPEN' | 'CONTINUED' | 'DUMPED', nextFollowupAt: Date | null, phone?: string) => {
       const p = phone ?? `96${String(Date.now() + n++).slice(-8)}`;
       // Stored the way people type it ("+91 97… …"), so the links must normalise it.

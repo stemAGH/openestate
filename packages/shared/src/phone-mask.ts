@@ -1,6 +1,6 @@
 // Phone masking for list views and logs (CLAUDE.md security rules: "mask
-// PAN/phone in list views and logs"). Detail views and exports keep the full
-// number; everything that shows many people at once shows the last 4 digits.
+// PAN/phone in list views and logs"). Full applicant numbers in detail
+// views and exports also require staff phone access.
 
 export const PHONE_MASK = '••••••';
 
@@ -10,6 +10,7 @@ export function maskPhone(raw: string | null): string | null;
 export function maskPhone(raw: string | null | undefined): string | null | undefined;
 export function maskPhone(raw: string | null | undefined): string | null | undefined {
   if (raw === null || raw === undefined || raw === '') return raw;
+  if (raw === PHONE_MASK || (raw.startsWith(PHONE_MASK) && /^\d{4}$/.test(raw.slice(PHONE_MASK.length)))) return raw; // masking is idempotent across layers
   const digits = raw.replace(/\D/g, '');
   return digits.length > 4 ? PHONE_MASK + digits.slice(-4) : PHONE_MASK;
 }
@@ -38,6 +39,26 @@ export function maskPhoneFields<T>(value: T): T {
   return Object.fromEntries(
     Object.entries(value).map(([k, v]) => [k, PHONE_KEYS.has(k) ? maskValue(v) : maskPhoneFields(v)]),
   ) as T;
+}
+
+const APPLICANT_PHONE_KEYS = new Set([
+  'primaryPhone', 'primaryPhoneNormalized', 'alternatePhones',
+  'primary_phone', 'primary_phone_normalized', 'alternate_phones',
+]);
+
+export function maskApplicantPhoneFields<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(maskApplicantPhoneFields) as T;
+  if (!value || typeof value !== 'object') return value;
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return value;
+  const row = value as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(row).map(([key, entry]) => [
+    key,
+    APPLICANT_PHONE_KEYS.has(key) ||
+      (row.channel === 'SMS' && (key === 'recipientAddress' || key === 'toAddress')) ||
+      (key === 'phone' && typeof row.applicantId === 'string')
+      ? maskValue(entry) : maskApplicantPhoneFields(entry),
+  ])) as T;
 }
 
 /**

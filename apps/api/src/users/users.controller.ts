@@ -14,6 +14,7 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { createZodDto } from 'nestjs-zod';
 import {
+  contactPhoneAccessSchema,
   createUserSchema,
   updateUserSchema,
   sortableListQuerySchema,
@@ -24,6 +25,7 @@ import { RequirePermissions } from '../auth/guards/permissions.guard';
 import { UsersService } from './users.service';
 import { TeamScopeService } from '../team-scope/team-scope.service';
 
+class ContactPhoneAccessDto extends createZodDto(contactPhoneAccessSchema) {}
 class CreateUserDto extends createZodDto(createUserSchema) {}
 class UpdateUserDto extends createZodDto(updateUserSchema) {}
 // Sortable only by the columns the list shows.
@@ -93,6 +95,14 @@ export class UsersController {
     @Body() dto: UpdateUserDto,
     @Req() req: Request,
   ) {
+    const user = req.user as JwtPayload;
+    return this.usersService.update(user.companyId, id, dto, user.sub);
+  }
+
+  @Patch(':id/contact-phone-access')
+  @RequirePermissions(PERMISSIONS.ADMIN_USER_UPDATE, PERMISSIONS.ADMIN_TEAM_SCOPE_ALL)
+  @ApiOperation({ summary: 'Allow or revoke access to full customer and lead phone numbers for a staff user' })
+  setContactPhoneAccess(@Param('id') id: string, @Body() dto: ContactPhoneAccessDto, @Req() req: Request) {
     const user = req.user as JwtPayload;
     return this.usersService.update(user.companyId, id, dto, user.sub);
   }

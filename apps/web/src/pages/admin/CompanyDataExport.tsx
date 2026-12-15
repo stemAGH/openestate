@@ -35,7 +35,8 @@ export default function CompanyDataExport() {
           and other business records. Each dataset has its own CSV with record IDs to match related rows.
         </p>
         <p className="text-sm text-slate-700">
-          This contains personal and financial information. Store the ZIP securely.
+          Customer phone numbers are masked if your account cannot view full numbers.
+          Store the ZIP securely; it contains personal and financial information.
           Uploaded files and sign-in credentials are not included. This is not a restorable backup.
         </p>
         <button type="button" className="btn-primary w-full sm:w-auto" onClick={download} disabled={busy}>

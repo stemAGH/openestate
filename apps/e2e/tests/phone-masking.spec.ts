@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { createSystemPrismaClient } from '@openestate/db';
+import { login } from '../fixtures/actions';
 import { readFixture } from '../fixtures/state';
 import { seedOrgChart, type OrgChart } from '../fixtures/org-chart';
 import { DATABASE_URL_SYSTEM } from '../playwright.config';
@@ -23,12 +24,15 @@ const digits = `97${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`; 
 const stored = `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
 const masked = `••••••${digits.slice(-4)}`;
 let inquiryId = '';
+let repId = '';
 
 test.beforeAll(async () => {
   const prisma = createSystemPrismaClient(DATABASE_URL_SYSTEM);
   try {
     org = await seedOrgChart(prisma, fixture.companyId);
     const rep = await prisma.user.findFirstOrThrow({ where: { companyId: fixture.companyId, email: org.repEmail } });
+    repId = rep.id;
+    await prisma.user.update({ where: { id: rep.id }, data: { revealContactPhones: true } });
     const applicant = await prisma.applicant.create({
       data: { companyId: fixture.companyId, name, primaryPhone: stored, primaryPhoneNormalized: digits },
     });
@@ -126,4 +130,36 @@ test('WhatsApp closes the tab it opened when the number is refused', async ({ pa
   if (!tab.isClosed()) await tab.waitForEvent('close');
   expect(tab.isClosed()).toBe(true);
   await expect(page.getByText(`Couldn't get ${name}'s number.`)).toBeVisible();
+});
+
+test('a permitted employee can reveal and hide a number in the list', async ({ page }) => {
+  await signIn(page, org.repEmail);
+  await page.goto(`/presales/inquiries?q=${tag}`);
+  const row = page.getByRole('row').filter({ hasText: name });
+  await expect(row).not.toContainText(stored);
+  await row.getByRole('button', { name: `Reveal ${name}'s number` }).click();
+  await expect(row).toContainText(stored);
+  await row.getByRole('button', { name: `Hide ${name}'s number` }).click();
+  await expect(row).not.toContainText(stored);
+});
+
+test('admin can mask and allow numbers from Edit User while the employee stays signed in', async ({ page, browser }) => {
+  const admin = await browser.newContext();
+  try {
+    const adminPage = await admin.newPage();
+    await login(adminPage, fixture);
+    await adminPage.goto(`/admin/users/${repId}`);
+    await signIn(page, org.repEmail);
+    await adminPage.getByRole('button', { name: 'Mask numbers', exact: true }).click();
+    await expect(adminPage.getByText('Masked', { exact: true })).toBeVisible();
+    await page.goto(`/presales/inquiries/${inquiryId}`);
+    await expect(page.getByText(masked, { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: `Call ${name}` })).toHaveCount(0);
+    await adminPage.getByRole('button', { name: 'Allow full numbers' }).click();
+    await expect(adminPage.getByText('Full numbers allowed', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(stored, { exact: true })).toBeVisible();
+  } finally {
+    await admin.close();
+  }
 });

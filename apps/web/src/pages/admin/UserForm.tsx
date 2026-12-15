@@ -135,6 +135,12 @@ export default function UserForm() {
     [['users'], ['user', id!]],
   );
 
+  const phoneAccessMutation = useApiMutation<unknown, { revealContactPhones: boolean }>(
+    'PATCH',
+    `/users/${id}/contact-phone-access`,
+    [['user', id!]],
+  );
+
   const forceResetMutation = useApiMutation<ForcePasswordResetResponse, void>(
     'POST',
     `/users/${id}/force-password-reset`,
@@ -301,6 +307,34 @@ export default function UserForm() {
           </button>
         </div>
       </form>
+
+      {isEdit && existingUser && !isPortalUser && !isSelf
+        && hasPermission(PERMISSIONS.ADMIN_USER_UPDATE)
+        && hasPermission(PERMISSIONS.ADMIN_TEAM_SCOPE_ALL) && (
+        <section className="mt-8 rounded-md border border-slate-200 p-4">
+          <h2 className="text-sm font-medium text-slate-900">Customer phone numbers</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            {existingUser.revealContactPhones === true ? 'Full numbers allowed'
+              : existingUser.revealContactPhones === false ? 'Masked'
+                : 'Default access: staff see masked numbers; company administrators can reveal them.'}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">This setting does not change which records or exports the user can access.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {([true, false] as const).map((allowed) => (
+              <button
+                key={String(allowed)}
+                type="button"
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm disabled:opacity-50"
+                disabled={phoneAccessMutation.isPending || existingUser.revealContactPhones === allowed}
+                onClick={() => phoneAccessMutation.mutate({ revealContactPhones: allowed })}
+              >
+                {allowed ? 'Allow full numbers' : 'Mask numbers'}
+              </button>
+            ))}
+          </div>
+          {phoneAccessMutation.isError && <p role="alert" className="mt-2 text-sm text-red-600">{phoneAccessMutation.error.message}</p>}
+        </section>
+      )}
 
       {/* Gated on the loaded record, like the reset() effect above: until it
           arrives isPortalUser reads false, so a portal user's screen would

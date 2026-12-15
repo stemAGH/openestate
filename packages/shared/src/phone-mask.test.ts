@@ -76,3 +76,23 @@ describe('maskPhonesInText', () => {
     expect(maskPhonesInText('abc1234567890')).toBe('abc1234567890');
   });
 });
+
+describe('maskApplicantPhoneFields', () => {
+  it('masks normalized, alternate and dispatch numbers without touching IDs or staff phones', async () => {
+    const { maskApplicantPhoneFields } = await import('./phone-mask');
+    const row = {
+      id: '1234567890', phone: '9876543210',
+      applicant: { primaryPhoneNormalized: '9876543210', alternatePhones: ['••••••4321'] },
+      dispatch: { channel: 'SMS', recipientAddress: '+91 98765 43210' },
+      portalUser: { applicantId: '1', phone: '9876543210' },
+    };
+    const masked = maskApplicantPhoneFields(row);
+    expect(masked).toEqual({
+      ...row,
+      applicant: { primaryPhoneNormalized: '••••••3210', alternatePhones: ['••••••4321'] },
+      dispatch: { channel: 'SMS', recipientAddress: '••••••3210' },
+      portalUser: { applicantId: '1', phone: '••••••3210' },
+    });
+    expect(maskApplicantPhoneFields(masked)).toEqual(masked);
+  });
+});

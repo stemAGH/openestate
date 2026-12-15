@@ -2,6 +2,7 @@ import { AuthzVersionService } from '../auth/authz-version.service';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -26,6 +27,7 @@ import type {
   UpdateUserDto,
   PaginationQuery,
 } from '@openestate/shared';
+import { hasDefaultPhoneAccess } from '../auth/guards/contact-phone-access.guard';
 import { maskPhone } from '@openestate/shared';
 
 const RESET_EXPIRY_MS = 30 * 60 * 1000;
@@ -205,6 +207,7 @@ export class UsersService {
         lastLoginAt: true,
         createdAt: true,
         updatedAt: true,
+        revealContactPhones: true,
         managerId: true,
         // See the identical comment on findAll's select.
         applicantId: true,
@@ -270,7 +273,7 @@ export class UsersService {
     );
   }
 
-  async update(companyId: string, userId: string, dto: UpdateUserDto, callerId: string) {
+  async update(companyId: string, userId: string, dto: UpdateUserDto & { revealContactPhones?: boolean }, callerId: string) {
     const caller = await loadCurrentCaller(this.systemPrisma, callerId);
     assertCallerActive(caller);
 
@@ -283,6 +286,14 @@ export class UsersService {
     }
 
     const user = await this.findOne(companyId, userId);
+    if (dto.revealContactPhones !== undefined) {
+      if (!hasDefaultPhoneAccess(caller.permissionKeys) || userId === callerId) {
+        throw new ForbiddenException('Only a company administrator can change another staff user’s phone access.');
+      }
+      if (user.applicantId || user.brokerId) {
+        throw new BadRequestException('Phone visibility controls apply only to staff accounts.');
+      }
+    }
     if (dto.managerId !== undefined) {
       await this.assertValidManager(companyId, userId, dto.managerId);
     }
@@ -329,6 +340,7 @@ export class UsersService {
             email: true,
             name: true,
             phone: true,
+            revealContactPhones: true,
             managerId: true,
             updatedAt: true,
             role: { select: { id: true, name: true, slug: true } },

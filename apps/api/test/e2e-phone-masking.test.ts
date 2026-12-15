@@ -1,7 +1,7 @@
 /**
  * Phone numbers in list views (CLAUDE.md: "mask PAN/phone in list views and
  * logs"): every list response shows only the last 4 digits; detail
- * responses and CSV exports keep the full number; CSV exports need
+ * responses and CSV exports require per-user phone access; CSV exports also need
  * presales.report.export and write an audit row; search by phone still
  * matches server-side.
  *
@@ -92,6 +92,13 @@ describeIf('e2e phone masking in list responses, full numbers in detail and CSV 
     const t = await token(who);
     const c = csrf.get(who)!;
     return request(app.getHttpServer()).post(`/api/v1${path}`).set('Authorization', `Bearer ${t}`).set('X-CSRF-Token', c.token).set('Cookie', c.cookie).send(body);
+  }
+  async function setAccess(who: string, targetId: string, allowed: boolean) {
+    const t = await token(who);
+    const c = csrf.get(who)!;
+    return request(app.getHttpServer()).patch(`/api/v1/users/${targetId}/contact-phone-access`)
+      .set('Authorization', `Bearer ${t}`).set('X-CSRF-Token', c.token).set('Cookie', c.cookie)
+      .send({ revealContactPhones: allowed });
   }
   /** The text with spaces and hyphens removed, so "+91 97588 89123" is found as digits. */
   const squash = (text: string) => text.replace(/[\s-]/g, '');
@@ -268,7 +275,6 @@ describeIf('e2e phone masking in list responses, full numbers in detail and CSV 
 
   describe('details keep the full number', () => {
     it.each([
-      ['exec', () => `/inquiries/${ids.inquiry}`, (b: { applicant: { primaryPhoneNormalized: string } }) => b.applicant.primaryPhoneNormalized, 'lead'],
       ['admin', () => `/applicants/${ids.lead}`, (b: { primaryPhoneNormalized: string }) => b.primaryPhoneNormalized, 'lead'],
       ['admin', () => `/applicants/${ids.lead}/360`, (b: { applicant: { primaryPhoneNormalized: string } }) => b.applicant.primaryPhoneNormalized, 'lead'],
       ['admin', () => `/brokers/${ids.broker}`, (b: { phone: string }) => b.phone, 'broker'],
@@ -282,6 +288,27 @@ describeIf('e2e phone masking in list responses, full numbers in detail and CSV 
     it('the detail endpoint the Call/WhatsApp buttons use stays team-scoped', async () => {
       await get('peer', `/inquiries/${ids.inquiry}`, 404);
     });
+  });
+
+  it('masks by default and lets an admin grant and revoke with the same staff session', async () => {
+    const path = `/inquiries/${ids.inquiry}`;
+    const first = await get('exec', path);
+    expect(first.body.applicant.primaryPhone).toBe(last4(PHONES.lead));
+    expect(first.body.applicant.alternatePhones).toEqual([last4(PHONES.alt)]);
+    expectNoFullPhone(first.text);
+
+    await setAccess('exec', ids.exec, true).then((res) => expect(res.status).toBe(403));
+    await setAccess('admin', ids.admin, true).then((res) => expect(res.status).toBe(403));
+    await setAccess('admin', ids.exec, true).then((res) => expect(res.status).toBe(200));
+    try {
+      expect((await get('exec', path)).body.applicant.primaryPhoneNormalized).toBe(PHONES.lead);
+      expectNoFullPhone((await get('exec', '/inquiries')).text);
+      await setAccess('admin', ids.peer, true).then((res) => expect(res.status).toBe(200));
+      await get('peer', path, 404);
+    } finally {
+      await setAccess('admin', ids.exec, false).then((res) => expect(res.status).toBe(200));
+    }
+    expectNoFullPhone((await get('exec', path)).text);
   });
 
   describe('search by phone still matches server-side', () => {
