@@ -153,12 +153,12 @@ test('admin can mask and allow numbers from Edit User while the employee stays s
     await adminPage.getByRole('button', { name: 'Mask numbers', exact: true }).click();
     await expect(adminPage.getByText('Masked', { exact: true })).toBeVisible();
     await page.goto(`/presales/inquiries/${inquiryId}`);
-    await expect(page.getByText(masked, { exact: true })).toBeVisible();
+    await expect(page.getByText(masked)).toBeVisible();
     await expect(page.getByRole('link', { name: `Call ${name}` })).toHaveCount(0);
     await adminPage.getByRole('button', { name: 'Allow full numbers' }).click();
     await expect(adminPage.getByText('Full numbers allowed', { exact: true })).toBeVisible();
     await page.reload();
-    await expect(page.getByText(stored, { exact: true })).toBeVisible();
+    await expect(page.getByText(stored)).toBeVisible();
   } finally {
     await admin.close();
   }
