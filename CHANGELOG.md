@@ -5,12 +5,18 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Release notes (draft): [next-release-notes.md](docs/releases/next-release-notes.md).
+Nothing yet. Release notes (draft): [next-release-notes.md](docs/releases/next-release-notes.md).
+
+## [0.10.1] - 2026-12-15
+
+Release notes: [v0.10.1-release-notes.md](docs/releases/v0.10.1-release-notes.md).
 
 ### Added
 
+- Company administrators can download company-scoped CSV records for migration
+  or offboarding from **Admin → Export Company Data**.
 - The staff header shows a live clock in the device's local time. Settings
-  shows the running staff app's version under About OpenEstate.
+  shows the running staff app's version under **About OpenEstate**.
 
 ## [0.10.0] - date of the tag
 
