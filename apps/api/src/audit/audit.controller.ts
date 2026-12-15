@@ -2,9 +2,10 @@ import { Controller, Get, Inject, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { createZodDto } from 'nestjs-zod';
-import { maskPhoneFields, paginationQuerySchema, PERMISSIONS } from '@openestate/shared';
+import { maskApplicantPhoneFields, maskPhoneFields, paginationQuerySchema, PERMISSIONS } from '@openestate/shared';
 import type { JwtPayload } from '@openestate/shared';
 import { PrismaClient } from '@openestate/db';
+import { loadContactPhoneFieldKeys } from '../auth/guards/contact-phone-access.guard';
 import { SYSTEM_PRISMA } from '../database/database.module';
 import { RequirePermissions } from '../auth/guards/permissions.guard';
 import { z } from 'zod';
@@ -39,7 +40,7 @@ export class AuditController {
     if (entityId) where.entityId = entityId;
     if (userId) where.userId = userId;
 
-    const [data, total] = await Promise.all([
+    const [data, total, phoneKeys] = await Promise.all([
       this.prisma.auditLog.findMany({
         where,
         skip,
@@ -50,12 +51,13 @@ export class AuditController {
         },
       }),
       this.prisma.auditLog.count({ where }),
+      user.contactPhoneCustomFieldKeys ?? loadContactPhoneFieldKeys(this.prisma, user.companyId),
     ]);
 
     return {
       // A list view: phone numbers in before/after snapshots are masked in
       // the response only. The stored audit rows are never changed.
-      data: maskPhoneFields(data),
+      data: maskApplicantPhoneFields(maskPhoneFields(data), new Set(phoneKeys)),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }

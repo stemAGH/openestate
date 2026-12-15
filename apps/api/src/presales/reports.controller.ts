@@ -3,14 +3,14 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request, Response } from 'express';
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
-import { PERMISSIONS, reportDateRangeSchema } from '@openestate/shared';
+import { isContactPhoneField, PERMISSIONS, reportDateRangeSchema } from '@openestate/shared';
 import type { JwtPayload } from '@openestate/shared';
 import { RequirePermissions } from '../auth/guards/permissions.guard';
 import { ReportsService, type ReportScope, type DateRange } from './reports.service';
 import { TeamScopeService } from '../team-scope/team-scope.service';
 import { toCsv } from './csv.util';
 import { streamCsv } from '../reports/csv-stream.util';
-import { maskColumn, maskStreamColumn, requireExport } from '../reports/export-gate';
+import { maskStreamColumns, requireExport } from '../reports/export-gate';
 
 // Exported at module scope (not just used inline) because a controller-
 // method-direct-call test bypasses Nest's validation pipe entirely — only
@@ -176,15 +176,19 @@ export class ReportsController {
   async inquiriesExport(@Query() q: ReportQueryDto, @Req() req: Request, @Res() res: Response) {
     const user = req.user as JwtPayload;
     const scope = await this.scopeFor(user);
-    const { headers, definitions } = await this.reportsService.inquiriesExportHeaders(user.companyId);
+    const { headers, fixed, definitions } = await this.reportsService.inquiriesExportHeaders(user.companyId);
+    const phoneColumns = [fixed.indexOf('Applicant Phone')];
+    definitions.forEach((def, i) => {
+      if (isContactPhoneField(def)) phoneColumns.push(fixed.length + i);
+    });
     const gen = this.reportsService.inquiriesExport(user.companyId, scope, this.range(q), q.projectId, definitions);
     if (q.format === 'csv') {
       const rowCount = await this.reportsService.inquiriesExportCount(user.companyId, scope, this.range(q), q.projectId);
       return this.streamRespond(user, req, res, 'inquiries-export', q, headers, rowCount,
-        user.canRevealContactPhones ? gen : maskStreamColumn(gen, headers.indexOf('Applicant Phone')));
+        user.canRevealContactPhones ? gen : maskStreamColumns(gen, phoneColumns));
     }
     // Lists are always masked; CSV requires export and phone access to return full numbers.
-    res.json(maskColumn(await collect(gen), headers.indexOf('Applicant Phone')));
+    res.json(await collect(maskStreamColumns(gen, phoneColumns)));
   }
 
   // ── new reports ─────────────────────────────────────────────────

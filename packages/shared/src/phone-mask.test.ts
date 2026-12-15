@@ -96,3 +96,22 @@ describe('maskApplicantPhoneFields', () => {
     expect(maskApplicantPhoneFields(masked)).toEqual(masked);
   });
 });
+
+describe('custom contact phone fields', () => {
+  it('protects explicit phone types and clearly marked legacy values, not unrelated numbers', async () => {
+    const { isContactPhoneField, maskApplicantPhoneFields, validateCustomFieldValues } = await import('./index');
+    const def = { key: 'backup', fieldType: 'PHONE', label: 'Backup contact', isRequired: false, options: null };
+    expect(isContactPhoneField(def)).toBe(true);
+    expect(isContactPhoneField({ key: 'office', label: 'Office Telephone', fieldType: 'TEXT' })).toBe(true);
+    expect(isContactPhoneField({ key: 'plot_number', label: 'Plot number', fieldType: 'NUMBER' })).toBe(false);
+    expect(validateCustomFieldValues([def], { backup: '020 7946 0123' })).toEqual({ backup: '020 7946 0123' });
+    expect(validateCustomFieldValues([def], { backup: '+91 98765 43210' })).toEqual({ backup: '+91 98765 43210' });
+    expect(() => validateCustomFieldValues([def], { backup: 2079460123 })).toThrow();
+    expect(() => validateCustomFieldValues([def], { backup: 'call me' })).toThrow();
+    expect(maskApplicantPhoneFields({
+      customFields: { backup: '020 7946 0123', mobile_2: 9876543210, plot_number: 1234567890 },
+    }, new Set(['backup']))).toEqual({
+      customFields: { backup: '••••••0123', mobile_2: '••••••3210', plot_number: 1234567890 },
+    });
+  });
+});

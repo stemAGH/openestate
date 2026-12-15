@@ -130,6 +130,14 @@ List previews stay masked for everyone. Company administrators can see full numb
 default; other staff need an explicit grant. Record and export permissions still apply.
 This does not modify the customer portal, attachments, or free-text notes.
 
+To collect a second number, open **Admin → Custom Fields → Applicant → Add Field**.
+Select **Phone number**, enter a label such as `Second phone` and a key such as
+`second_phone`, and leave **Required** unchecked if not everyone has one. Sales staff
+can fill it in when creating an inquiry. Staff with applicant-edit access can also
+add or update it on an existing applicant's 360° page. The field follows the same
+phone visibility permission in record views and exports. Clearly named legacy phone
+fields are masked too, without changing their saved values or their field types.
+
 ### Local development (dev servers, not a production install)
 
 ```bash

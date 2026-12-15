@@ -13,6 +13,7 @@ import { Request } from 'express';
 import { createZodDto } from 'nestjs-zod';
 import {
   createInquirySchema,
+  maskApplicantPhoneFields,
   updateInquirySchema,
   assignInquirySchema,
   inquiryListQuerySchema,
@@ -55,7 +56,8 @@ export class InquiryController {
   async findAll(@Query() query: InquiryListQueryDto, @Req() req: Request) {
     const user = req.user as JwtPayload;
     const page = await this.inquiryService.findAll(user.companyId, query, await this.scopeFor(user));
-    return { ...page, data: page.data.map((row) => ({ ...row, canRevealContactPhones: user.canRevealContactPhones === true })) };
+    const masked = maskApplicantPhoneFields(page, new Set(user.contactPhoneCustomFieldKeys));
+    return { ...masked, data: masked.data.map((row) => ({ ...row, canRevealContactPhones: user.canRevealContactPhones === true })) };
   }
 
   @Get('my-day')
@@ -64,7 +66,8 @@ export class InquiryController {
   async myDay(@Req() req: Request) {
     const user = req.user as JwtPayload;
     const rows = await this.inquiryService.myDay(user.companyId, user.sub);
-    return rows.map((row) => ({ ...row, canRevealContactPhones: user.canRevealContactPhones === true }));
+    const masked = maskApplicantPhoneFields(rows, new Set(user.contactPhoneCustomFieldKeys));
+    return masked.map((row) => ({ ...row, canRevealContactPhones: user.canRevealContactPhones === true }));
   }
 
   @Get(':id')

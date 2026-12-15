@@ -42,6 +42,9 @@ export function maskRowColumn(row: unknown[], index: number): unknown[] {
   return row.map((v, i) => (i === index && typeof v === 'string' ? maskPhone(v) : v));
 }
 
-export async function* maskStreamColumn(rows: AsyncIterable<unknown[]>, index: number) {
-  for await (const row of rows) yield maskRowColumn(row, index);
+export async function* maskStreamColumns(rows: AsyncIterable<unknown[]>, indices: number[]) {
+  const columns = new Set(indices);
+  for await (const row of rows) {
+    yield row.map((value, i) => columns.has(i) && typeof value === 'string' ? maskPhone(value) : value);
+  }
 }

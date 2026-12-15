@@ -44,6 +44,7 @@ export class CompanyExportService {
       const zip = new JSZip();
       let bytes = 0;
       const contactPhonesMasked = user.canRevealContactPhones !== true;
+      const phoneKeys = new Set(user.contactPhoneCustomFieldKeys);
       const files = await withTenantTx(this.prisma, user.companyId, async (tx) => {
         const manifest = [];
         for (const table of EXPORT_TABLES) {
@@ -56,7 +57,7 @@ export class CompanyExportService {
           for (;;) {
             const page = await table.read(tx, user.companyId, cursor);
             for (const raw of page) {
-              const row = contactPhonesMasked ? maskApplicantPhoneFields(raw) : raw;
+              const row = contactPhonesMasked ? maskApplicantPhoneFields(raw, phoneKeys) : raw;
               const line = table.columns.map((key) => csvCell(row[key], key)).join(',') + '\r\n';
               bytes += Buffer.byteLength(line);
               if (bytes > MAX_CSV_BYTES) {

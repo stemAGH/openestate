@@ -20,7 +20,7 @@ export class RestrictedFieldsInterceptor implements NestInterceptor {
     return next.handle().pipe(map((body) => {
       const clean = stripRestrictedFields(body);
       return user?.surface === 'staff' && user.canRevealContactPhones !== true
-        ? maskApplicantPhoneFields(clean) : clean;
+        ? maskApplicantPhoneFields(clean, new Set(user.contactPhoneCustomFieldKeys)) : clean;
     }));
   }
 }

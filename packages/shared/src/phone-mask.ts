@@ -10,9 +10,31 @@ export function maskPhone(raw: string | null): string | null;
 export function maskPhone(raw: string | null | undefined): string | null | undefined;
 export function maskPhone(raw: string | null | undefined): string | null | undefined {
   if (raw === null || raw === undefined || raw === '') return raw;
-  if (raw === PHONE_MASK || (raw.startsWith(PHONE_MASK) && /^\d{4}$/.test(raw.slice(PHONE_MASK.length)))) return raw; // masking is idempotent across layers
+  if (isMaskedPhone(raw)) return raw; // masking is idempotent across layers
   const digits = raw.replace(/\D/g, '');
   return digits.length > 4 ? PHONE_MASK + digits.slice(-4) : PHONE_MASK;
+}
+
+export function isMaskedPhone(value: unknown): boolean {
+  return typeof value === 'string' && (value === PHONE_MASK ||
+    (value.startsWith(PHONE_MASK) && /^\d{4}$/.test(value.slice(PHONE_MASK.length))));
+}
+
+/** Recognize clearly named legacy phone fields without treating arbitrary numbers as contacts. */
+export function isContactPhoneField(def: { fieldType?: string; key: string; label?: string | null }): boolean {
+  if (def.fieldType === 'PHONE') return true;
+  if (def.fieldType && def.fieldType !== 'TEXT' && def.fieldType !== 'NUMBER') return false;
+  return [def.key, def.label ?? ''].some((name) => {
+    const spaced = name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+    return /(?:^|[^a-z])(?:phone|mobile|telephone|whatsapp|contact[ _-]+(?:number|no))(?:[^a-z]|$)/.test(spaced);
+  });
+}
+
+export function maskCustomPhoneValue(value: unknown): unknown {
+  if (typeof value === 'number') return maskPhone(String(value));
+  if (typeof value === 'string') return maskPhone(value);
+  if (Array.isArray(value)) return value.map(maskCustomPhoneValue);
+  return value == null ? value : PHONE_MASK;
 }
 
 /** Field names that hold a phone number anywhere in the data model. */
@@ -46,18 +68,31 @@ const APPLICANT_PHONE_KEYS = new Set([
   'primary_phone', 'primary_phone_normalized', 'alternate_phones',
 ]);
 
-export function maskApplicantPhoneFields<T>(value: T): T {
-  if (Array.isArray(value)) return value.map(maskApplicantPhoneFields) as T;
+export function maskApplicantPhoneFields<T>(value: T, customPhoneKeys: ReadonlySet<string> = new Set()): T {
+  if (Array.isArray(value)) return value.map((v) => maskApplicantPhoneFields(v, customPhoneKeys)) as T;
   if (!value || typeof value !== 'object') return value;
   const proto = Object.getPrototypeOf(value);
   if (proto !== Object.prototype && proto !== null) return value;
   const row = value as Record<string, unknown>;
+  const isPhoneDefinition = typeof row.key === 'string' && typeof row.fieldType === 'string' &&
+    isContactPhoneField({ key: row.key, fieldType: row.fieldType, label: typeof row.label === 'string' ? row.label : null });
+  const maskBag = (bag: unknown) => {
+    if (!bag || typeof bag !== 'object' || Array.isArray(bag)) return bag;
+    return Object.fromEntries(Object.entries(bag).map(([key, item]) => [
+      key, customPhoneKeys.has(key) || isContactPhoneField({ key }) ? maskCustomPhoneValue(item) : item,
+    ]));
+  };
   return Object.fromEntries(Object.entries(row).map(([key, entry]) => [
     key,
     APPLICANT_PHONE_KEYS.has(key) ||
       (row.channel === 'SMS' && (key === 'recipientAddress' || key === 'toAddress')) ||
       (key === 'phone' && typeof row.applicantId === 'string')
-      ? maskValue(entry) : maskApplicantPhoneFields(entry),
+      ? maskValue(entry)
+      : key === 'customFields' || key === 'custom_fields'
+        ? maskBag(entry)
+        : (key === 'defaultValue' || key === 'options') && isPhoneDefinition
+          ? maskCustomPhoneValue(entry)
+          : maskApplicantPhoneFields(entry, customPhoneKeys),
   ])) as T;
 }
 

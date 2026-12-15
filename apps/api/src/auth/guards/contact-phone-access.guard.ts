@@ -1,12 +1,20 @@
 import { Inject, Injectable, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import type { PrismaClient } from '@openestate/db';
-import { PERMISSIONS, type JwtPayload } from '@openestate/shared';
+import { isContactPhoneField, PERMISSIONS, type JwtPayload } from '@openestate/shared';
 import type { Request, Response } from 'express';
 import { SYSTEM_PRISMA } from '../../database/database.module';
 
 export function hasDefaultPhoneAccess(permissions: string[]): boolean {
   return permissions.includes(PERMISSIONS.ADMIN_USER_UPDATE)
     && permissions.includes(PERMISSIONS.ADMIN_TEAM_SCOPE_ALL);
+}
+
+export async function loadContactPhoneFieldKeys(prisma: PrismaClient, companyId: string): Promise<string[]> {
+  const definitions = await prisma.customFieldDefinition.findMany({
+    where: { companyId, fieldType: { in: ['PHONE', 'TEXT', 'NUMBER'] } },
+    select: { key: true, fieldType: true, label: true },
+  });
+  return [...new Set(definitions.filter(isContactPhoneField).map((definition) => definition.key))];
 }
 
 /** Resolve against the current account, not a potentially stale JWT claim.
@@ -25,6 +33,7 @@ export class ContactPhoneAccessGuard implements CanActivate {
       select: { revealContactPhones: true },
     });
     user.canRevealContactPhones = !!account && (account.revealContactPhones ?? hasDefaultPhoneAccess(user.permissions));
+    user.contactPhoneCustomFieldKeys = await loadContactPhoneFieldKeys(this.prisma, user.companyId);
     http.getResponse<Response>().setHeader('Cache-Control', 'private, no-store');
     return true;
   }
