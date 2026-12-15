@@ -74,6 +74,17 @@ export class CustomFieldsService {
     }));
   }
 
+  async findFormDefinitions(companyId: string, entityType: 'APPLICANT' | 'INQUIRY') {
+    return this.systemPrisma.customFieldDefinition.findMany({
+      where: { companyId, entityType, isActive: true },
+      orderBy: { sortOrder: 'asc' },
+      select: {
+        id: true, entityType: true, key: true, label: true, fieldType: true, options: true,
+        isRequired: true, isActive: true, sortOrder: true, allowsTwelveDigitValues: true,
+      },
+    });
+  }
+
   async findOne(companyId: string, id: string) {
     const field = await this.systemPrisma.customFieldDefinition.findFirst({
       where: { id, companyId },
@@ -92,6 +103,10 @@ export class CustomFieldsService {
         `Custom fields are not supported for ${dto.entityType} yet. ` +
           `Supported entity types: ${CUSTOM_FIELD_VALUE_ENTITIES.join(', ')}.`,
       );
+    }
+
+    if (dto.fieldType === 'PHONE' && (dto.defaultValue !== undefined || dto.options !== undefined)) {
+      throw new BadRequestException('Phone fields collect a number for each record; default values and options are not supported.');
     }
 
     // Aadhaar guard, layer (a): runs here rather than in the controller so
@@ -131,6 +146,9 @@ export class CustomFieldsService {
 
   async update(companyId: string, id: string, dto: UpdateCustomFieldDto) {
     const existing = await this.findOne(companyId, id);
+    if (existing.fieldType === 'PHONE' && (dto.defaultValue !== undefined || dto.options !== undefined)) {
+      throw new BadRequestException('Phone fields do not support default values or options.');
+    }
 
     // `key`, `fieldType` and `entityType` are absent from
     // updateCustomFieldSchema by design and stay that way: values are
@@ -364,7 +382,7 @@ export class CustomFieldsService {
     if (incoming) {
       for (const def of definitions) {
         if (def.allowsTwelveDigitValues) continue; // layer (c)
-        if (def.fieldType !== 'TEXT' && def.fieldType !== 'NUMBER') continue;
+        if (!['TEXT', 'NUMBER', 'PHONE'].includes(def.fieldType)) continue;
         if (!(def.key in incoming)) continue;
         const value = incoming[def.key];
         if (JSON.stringify(value) === JSON.stringify(storedValues[def.key])) continue;

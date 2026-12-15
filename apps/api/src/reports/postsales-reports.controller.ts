@@ -206,7 +206,8 @@ export class PostsalesReportsController {
     if (format === 'csv') {
       // Full numbers leave the system: export permission (above) and an audit row.
       await auditExport(this.prisma, { user: u, entityType: 'PostsalesReport', reportKey: 'birthday-list', filters: { withinDays: days }, rowCount: rows.length, ip: req.ip });
-      return streamCsv(res, 'birthday-list.csv', headers, rows);
+      return streamCsv(res, 'birthday-list.csv', headers,
+        u.canRevealContactPhones ? rows : maskColumn(rows, headers.indexOf('Phone')));
     }
     // On screen it is a list view: the phone column is masked.
     res.json(maskColumn(rows, headers.indexOf('Phone')));

@@ -7,6 +7,7 @@ import DataTable, { type Column } from '../components/DataTable';
 import { Badge, ContactActions, FollowUpDue, PageHeader } from '../ui';
 
 interface MyDayInquiry {
+  canRevealContactPhones?: boolean;
   id: string;
   nextFollowupAt: string | null;
   applicant: { name: string; primaryPhone: string };
@@ -232,7 +233,7 @@ export default function Dashboard() {
                     </div>
                     <div className="flex items-center gap-3">
                       <FollowUpDue at={inq.nextFollowupAt} />
-                      <ContactActions name={inq.applicant.name} inquiryId={inq.id} />
+                      <ContactActions name={inq.applicant.name} inquiryId={inq.id} canReveal={inq.canRevealContactPhones === true} />
                     </div>
                   </li>
                 ))

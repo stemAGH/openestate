@@ -13,6 +13,7 @@ import { Request } from 'express';
 import { createZodDto } from 'nestjs-zod';
 import {
   createInquirySchema,
+  maskApplicantPhoneFields,
   updateInquirySchema,
   assignInquirySchema,
   inquiryListQuerySchema,
@@ -54,15 +55,19 @@ export class InquiryController {
   })
   async findAll(@Query() query: InquiryListQueryDto, @Req() req: Request) {
     const user = req.user as JwtPayload;
-    return this.inquiryService.findAll(user.companyId, query, await this.scopeFor(user));
+    const page = await this.inquiryService.findAll(user.companyId, query, await this.scopeFor(user));
+    const masked = maskApplicantPhoneFields(page, new Set(user.contactPhoneCustomFieldKeys));
+    return { ...masked, data: masked.data.map((row) => ({ ...row, canRevealContactPhones: user.canRevealContactPhones === true })) };
   }
 
   @Get('my-day')
   @RequirePermissions(PERMISSIONS.PRESALES_INQUIRY_READ)
   @ApiOperation({ summary: "Today's and overdue follow-ups assigned to me" })
-  myDay(@Req() req: Request) {
+  async myDay(@Req() req: Request) {
     const user = req.user as JwtPayload;
-    return this.inquiryService.myDay(user.companyId, user.sub);
+    const rows = await this.inquiryService.myDay(user.companyId, user.sub);
+    const masked = maskApplicantPhoneFields(rows, new Set(user.contactPhoneCustomFieldKeys));
+    return masked.map((row) => ({ ...row, canRevealContactPhones: user.canRevealContactPhones === true }));
   }
 
   @Get(':id')

@@ -58,6 +58,8 @@ describeIf('company CSV ZIP through real HTTP guards and tenant RLS', () => {
   const fixtures: CompanyFixture[] = [];
   let bookingId: string;
   let customerId: string;
+  let customerPhone: string;
+  const customPhone = '020 7946 0123';
   const adminEmail = `export-${TAG}@example.test`;
   const narrowEmail = `reporter-${TAG}@example.test`;
   const fixtureA = () => fixtures[0];
@@ -85,6 +87,17 @@ describeIf('company CSV ZIP through real HTTP guards and tenant RLS', () => {
     await seedLogin(adminEmail, [PERMISSIONS.ADMIN_COMPANY_EXPORT, PERMISSIONS.ADMIN_TEAM_SCOPE_ALL]);
     await seedLogin(narrowEmail, [PERMISSIONS.PRESALES_REPORT_EXPORT]);
     customerId = await makeApplicant(systemPrisma, fixtureA().companyId);
+    ({ primaryPhone: customerPhone } = await systemPrisma.applicant.findUniqueOrThrow({
+      where: { id: customerId },
+      select: { primaryPhone: true },
+    }));
+    await systemPrisma.customFieldDefinition.create({ data: {
+      companyId: fixtureA().companyId, entityType: 'APPLICANT', key: 'secondary', label: 'Backup', fieldType: 'PHONE',
+      isActive: false,
+    } });
+    await systemPrisma.applicant.update({ where: { id: customerId }, data: {
+      customFields: { secondary: customPhone, plot_reference: 1234567890 },
+    } });
     const unitId = await makeUnit(systemPrisma, fixtureA());
     const svc = buildServices(tenantPrisma, systemPrisma, SYSTEM_CLOCK);
     const booking = await svc.bookings.createBooking(fixtureA().companyId, {
@@ -123,6 +136,12 @@ describeIf('company CSV ZIP through real HTTP guards and tenant RLS', () => {
     const read = (name: string) => zip.file(name)!.async('string');
     const manifest = JSON.parse(await read('manifest.json'));
     expect(manifest.companyId).toBe(fixtureA().companyId);
+    expect(manifest.contactPhonesMasked).toBe(true);
+    expect(await read('applicant.csv')).not.toContain(customerPhone);
+    expect(await read('applicant.csv')).toContain(`••••••${customerPhone.slice(-4)}`);
+    expect(await read('applicant.csv')).not.toContain(customPhone);
+    expect(await read('applicant.csv')).toContain('••••••0123');
+    expect(await read('applicant.csv')).toContain('1234567890');
     expect(manifest.files.find((file: { file: string }) => file.file === 'booking.csv').rows).toBe(1);
     expect(await read('booking.csv')).toContain(bookingId);
     expect(await read('booking.csv')).toContain(customerId);
@@ -138,4 +157,18 @@ describeIf('company CSV ZIP through real HTTP guards and tenant RLS', () => {
       where: { companyId: fixtureA().companyId, entityType: 'CompanyDataExport', action: 'EXPORT', user: { email: adminEmail } },
     })).toBe(1);
   });
+  it('an export with explicit phone permission keeps the original number', async () => {
+    const auth = await token(adminEmail);
+    await systemPrisma.user.updateMany({
+      where: { companyId: fixtureA().companyId, email: adminEmail },
+      data: { revealContactPhones: true },
+    });
+    const res = await request(app.getHttpServer()).get('/api/v1/company/export')
+      .set('Authorization', auth).buffer(true).parse(binary).expect(200);
+    const zip = await JSZip.loadAsync(res.body);
+    expect(JSON.parse(await zip.file('manifest.json')!.async('string')).contactPhonesMasked).toBe(false);
+    expect(await zip.file('applicant.csv')!.async('string')).toContain(customerPhone);
+    expect(await zip.file('applicant.csv')!.async('string')).toContain(customPhone);
+  });
+
 });

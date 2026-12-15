@@ -109,6 +109,10 @@ export interface JwtPayload {
   email: string | null;
   roleSlug: string;
   permissions: string[];
+  /** Populated from the staff account on every authenticated server request. */
+  canRevealContactPhones?: boolean;
+  /** Server-resolved keys for masked custom fields, including archived definitions. */
+  contactPhoneCustomFieldKeys?: string[];
   // Staff-only — portal users are always created via invite-consume,
   // which sets a real password immediately, so this never applies to a
   // portal session and is omitted there entirely (same "portal-only /

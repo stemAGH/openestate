@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { supportsCustomFieldValues, maskAadhaarLike, PERMISSIONS } from '@openestate/shared';
+import { supportsCustomFieldValues, isMaskedPhone, maskAadhaarLike, PERMISSIONS } from '@openestate/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
@@ -19,18 +19,22 @@ export interface CustomFieldDefinition {
 export type CustomFieldValues = Record<string, unknown>;
 
 /**
- * Active definitions for an entity type, or [] for an unsupported one, or
- * when the user can't read custom-field definitions (GET /custom-fields
- * needs admin.custom-field.read, which sales roles don't hold). Asking
- * anyway was a silent 403 on every Inquiries page load.
+ * Active definitions for a form. Sales staff can read the fields for a
+ * record type they can work on without receiving admin configuration access.
  */
 export function useCustomFieldDefinitions(entityType: string) {
   const { hasPermission } = useAuth();
   const supported = supportsCustomFieldValues(entityType);
+  const admin = hasPermission(PERMISSIONS.ADMIN_CUSTOM_FIELD_READ);
+  const canReadForm = entityType === 'APPLICANT'
+    ? [PERMISSIONS.PRESALES_APPLICANT_READ, PERMISSIONS.PRESALES_APPLICANT_CREATE, PERMISSIONS.PRESALES_APPLICANT_UPDATE].some(hasPermission)
+    : entityType === 'INQUIRY'
+      && [PERMISSIONS.PRESALES_INQUIRY_READ, PERMISSIONS.PRESALES_INQUIRY_CREATE, PERMISSIONS.PRESALES_INQUIRY_UPDATE].some(hasPermission);
+  const path = admin ? '/custom-fields' : '/custom-fields/presales-form';
   const query = useQuery<CustomFieldDefinition[]>({
-    queryKey: ['custom-fields', entityType],
-    queryFn: () => api(`/custom-fields?entityType=${entityType}`),
-    enabled: supported && hasPermission(PERMISSIONS.ADMIN_CUSTOM_FIELD_READ),
+    queryKey: ['custom-fields', entityType, path],
+    queryFn: () => api(`${path}?entityType=${entityType}`),
+    enabled: supported && (admin || canReadForm),
   });
   return {
     ...query,
@@ -56,7 +60,7 @@ export function buildCustomFieldPayload(
   const out: CustomFieldValues = {};
   for (const def of definitions) {
     const v = raw[def.key];
-    if (v === undefined || v === null || v === '') continue;
+    if (v === undefined || v === null || v === '' || isMaskedPhone(v)) continue;
     switch (def.fieldType) {
       case 'NUMBER': {
         const n = Number(v);
@@ -182,7 +186,9 @@ export default function CustomFieldInputs({ definitions, values, onChange }: Pro
             <div key={def.id}>
               {label}
               <input
-                type={def.fieldType === 'NUMBER' ? 'number' : def.fieldType === 'DATE' ? 'date' : 'text'}
+                aria-label={def.label}
+                type={def.fieldType === 'PHONE' ? 'tel' : def.fieldType === 'NUMBER' ? 'number' : def.fieldType === 'DATE' ? 'date' : 'text'}
+                readOnly={isMaskedPhone(v)}
                 value={(v as string) ?? ''}
                 onChange={(e) => onChange(def.key, e.target.value)}
                 className={cls}
