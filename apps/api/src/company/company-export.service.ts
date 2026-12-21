@@ -2,7 +2,7 @@ import {
   HttpException, HttpStatus, Inject, Injectable, PayloadTooLargeException,
 } from '@nestjs/common';
 import { withTenantTx, type PrismaClient } from '@openestate/db';
-import type { JwtPayload } from '@openestate/shared';
+import { maskApplicantPhoneFields, type JwtPayload } from '@openestate/shared';
 import JSZip from 'jszip';
 import { TENANT_PRISMA } from '../database/database.module';
 import { csvCell } from './company-export.csv';
@@ -43,6 +43,8 @@ export class CompanyExportService {
     try {
       const zip = new JSZip();
       let bytes = 0;
+      const contactPhonesMasked = user.canRevealContactPhones !== true;
+      const phoneKeys = new Set(user.contactPhoneCustomFieldKeys);
       const files = await withTenantTx(this.prisma, user.companyId, async (tx) => {
         const manifest = [];
         for (const table of EXPORT_TABLES) {
@@ -54,7 +56,8 @@ export class CompanyExportService {
           let count = 0;
           for (;;) {
             const page = await table.read(tx, user.companyId, cursor);
-            for (const row of page) {
+            for (const raw of page) {
+              const row = contactPhonesMasked ? maskApplicantPhoneFields(raw, phoneKeys) : raw;
               const line = table.columns.map((key) => csvCell(row[key], key)).join(',') + '\r\n';
               bytes += Buffer.byteLength(line);
               if (bytes > MAX_CSV_BYTES) {
@@ -72,9 +75,10 @@ export class CompanyExportService {
         return manifest;
       }, { timeout: TRANSACTION_MS, maxWait: 2_000, isolationLevel: 'RepeatableRead' });
 
-      zip.file('README.txt', GUIDE);
+      zip.file('README.txt', GUIDE + (contactPhonesMasked ? 'Customer phone columns are masked for this download.\n' : ''));
       zip.file('manifest.json', JSON.stringify({
         formatVersion: 1,
+        contactPhonesMasked,
         companyId: user.companyId,
         exportedAt: new Date().toISOString(),
         files,
@@ -89,7 +93,7 @@ export class CompanyExportService {
           entityType: 'CompanyDataExport',
           entityId: user.companyId,
           action: 'EXPORT',
-          after: { format: 'csv-zip', files: files.length, rows: files.reduce((sum, file) => sum + file.rows, 0) },
+          after: { format: 'csv-zip', contactPhonesMasked, files: files.length, rows: files.reduce((sum, file) => sum + file.rows, 0) },
           ipAddress,
         } });
       });

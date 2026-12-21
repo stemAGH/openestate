@@ -16,6 +16,7 @@ import { createZodDto } from 'nestjs-zod';
 import { PrismaClient } from '@openestate/db';
 import {
   createApplicantSchema,
+  maskApplicantPhoneFields,
   updateApplicantSchema,
   recordConsentSchema,
   confirmDistinctSchema,
@@ -46,9 +47,10 @@ export class ApplicantController {
   @Get()
   @RequirePermissions(PERMISSIONS.PRESALES_APPLICANT_READ)
   @ApiOperation({ summary: 'List applicants' })
-  findAll(@Query() query: PaginationQueryDto, @Req() req: Request) {
+  async findAll(@Query() query: PaginationQueryDto, @Req() req: Request) {
     const user = req.user as JwtPayload;
-    return this.applicantService.findAll(user.companyId, query);
+    const page = await this.applicantService.findAll(user.companyId, query);
+    return maskApplicantPhoneFields(page, new Set(user.contactPhoneCustomFieldKeys));
   }
 
   @Get(':id')

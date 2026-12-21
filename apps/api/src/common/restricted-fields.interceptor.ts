@@ -1,6 +1,7 @@
 import { Injectable, type CallHandler, type ExecutionContext, type NestInterceptor } from '@nestjs/common';
 import { map, type Observable } from 'rxjs';
-import { stripRestrictedFields } from '@openestate/shared';
+import type { Request } from 'express';
+import { maskApplicantPhoneFields, stripRestrictedFields, type JwtPayload } from '@openestate/shared';
 
 /**
  * Drops restricted identifier fields (see RESTRICTED_FIELDS) from every
@@ -14,7 +15,12 @@ import { stripRestrictedFields } from '@openestate/shared';
  */
 @Injectable()
 export class RestrictedFieldsInterceptor implements NestInterceptor {
-  intercept(_ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
-    return next.handle().pipe(map((body) => stripRestrictedFields(body)));
+  intercept(ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
+    const user = ctx.switchToHttp().getRequest<Request>().user as JwtPayload | undefined;
+    return next.handle().pipe(map((body) => {
+      const clean = stripRestrictedFields(body);
+      return user?.surface === 'staff' && user.canRevealContactPhones !== true
+        ? maskApplicantPhoneFields(clean, new Set(user.contactPhoneCustomFieldKeys)) : clean;
+    }));
   }
 }

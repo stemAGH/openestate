@@ -1,7 +1,7 @@
 /**
  * Phone numbers in list views (CLAUDE.md: "mask PAN/phone in list views and
  * logs"): every list response shows only the last 4 digits; detail
- * responses and CSV exports keep the full number; CSV exports need
+ * responses and CSV exports require per-user phone access; CSV exports also need
  * presales.report.export and write an audit row; search by phone still
  * matches server-side.
  *
@@ -93,6 +93,13 @@ describeIf('e2e phone masking in list responses, full numbers in detail and CSV 
     const c = csrf.get(who)!;
     return request(app.getHttpServer()).post(`/api/v1${path}`).set('Authorization', `Bearer ${t}`).set('X-CSRF-Token', c.token).set('Cookie', c.cookie).send(body);
   }
+  async function setAccess(who: string, targetId: string, allowed: boolean) {
+    const t = await token(who);
+    const c = csrf.get(who)!;
+    return request(app.getHttpServer()).patch(`/api/v1/users/${targetId}/contact-phone-access`)
+      .set('Authorization', `Bearer ${t}`).set('X-CSRF-Token', c.token).set('Cookie', c.cookie)
+      .send({ revealContactPhones: allowed });
+  }
   /** The text with spaces and hyphens removed, so "+91 97588 89123" is found as digits. */
   const squash = (text: string) => text.replace(/[\s-]/g, '');
   const hasFull = (text: string, p: string) => squash(text).includes(p.slice(-7));
@@ -135,6 +142,13 @@ describeIf('e2e phone masking in list responses, full numbers in detail and CSV 
         dateOfBirth: new Date(Date.UTC(1990, new Date().getMonth(), new Date().getDate())),
       },
     });
+    await systemPrisma.customFieldDefinition.createMany({ data: [
+      { companyId: fx.companyId, entityType: 'APPLICANT', key: 'secondary', label: 'Backup', fieldType: 'PHONE' },
+      { companyId: fx.companyId, entityType: 'APPLICANT', key: 'office', label: 'Office telephone', fieldType: 'TEXT' },
+    ] });
+    await systemPrisma.applicant.update({ where: { id: lead.id }, data: {
+      customFields: { secondary: '020 7946 0123', office: PHONES.dup },
+    } });
     ids.lead = lead.id;
     const inq = await systemPrisma.inquiry.create({
       data: { companyId: fx.companyId, applicantId: lead.id, assignedToId: ids.exec, status: 'OPEN', nextFollowupAt: new Date(Date.now() - 86_400_000) },
@@ -268,7 +282,6 @@ describeIf('e2e phone masking in list responses, full numbers in detail and CSV 
 
   describe('details keep the full number', () => {
     it.each([
-      ['exec', () => `/inquiries/${ids.inquiry}`, (b: { applicant: { primaryPhoneNormalized: string } }) => b.applicant.primaryPhoneNormalized, 'lead'],
       ['admin', () => `/applicants/${ids.lead}`, (b: { primaryPhoneNormalized: string }) => b.primaryPhoneNormalized, 'lead'],
       ['admin', () => `/applicants/${ids.lead}/360`, (b: { applicant: { primaryPhoneNormalized: string } }) => b.applicant.primaryPhoneNormalized, 'lead'],
       ['admin', () => `/brokers/${ids.broker}`, (b: { phone: string }) => b.phone, 'broker'],
@@ -282,6 +295,37 @@ describeIf('e2e phone masking in list responses, full numbers in detail and CSV 
     it('the detail endpoint the Call/WhatsApp buttons use stays team-scoped', async () => {
       await get('peer', `/inquiries/${ids.inquiry}`, 404);
     });
+  });
+
+  it('masks by default and lets an admin grant and revoke with the same staff session', async () => {
+    const path = `/inquiries/${ids.inquiry}`;
+    const first = await get('exec', path);
+    expect(first.body.applicant.primaryPhone).toBe(last4(PHONES.lead));
+    expect(first.body.applicant.alternatePhones).toEqual([last4(PHONES.alt)]);
+    expect(first.body.applicant.customFields).toEqual({ secondary: '••••••0123', office: last4(PHONES.dup) });
+    const formFields = await get('exec', '/custom-fields/presales-form?entityType=APPLICANT');
+    expect(formFields.body.find((field: { key: string }) => field.key === 'secondary').fieldType).toBe('PHONE');
+    await get('exec', '/custom-fields?entityType=APPLICANT', 403);
+    const report = await get('exec', '/reports/presales/inquiries-export');
+    expect(report.text).not.toContain('020 7946 0123');
+    expect(report.text).toContain('••••••0123');
+    expectNoFullPhone(first.text);
+
+    await setAccess('exec', ids.exec, true).then((res) => expect(res.status).toBe(403));
+    await setAccess('admin', ids.admin, true).then((res) => expect(res.status).toBe(403));
+    await setAccess('admin', ids.exec, true).then((res) => expect(res.status).toBe(200));
+    try {
+      const granted = await get('exec', path);
+      expect(granted.body.applicant.primaryPhoneNormalized).toBe(PHONES.lead);
+      expect(granted.body.applicant.customFields.secondary).toBe('020 7946 0123');
+      expect((await get('exec', '/reports/presales/inquiries-export')).text).not.toContain('020 7946 0123');
+      expectNoFullPhone((await get('exec', '/inquiries')).text);
+      await setAccess('admin', ids.peer, true).then((res) => expect(res.status).toBe(200));
+      await get('peer', path, 404);
+    } finally {
+      await setAccess('admin', ids.exec, false).then((res) => expect(res.status).toBe(200));
+    }
+    expectNoFullPhone((await get('exec', path)).text);
   });
 
   describe('search by phone still matches server-side', () => {
@@ -327,6 +371,19 @@ describeIf('e2e phone masking in list responses, full numbers in detail and CSV 
         expect(after[0].userId).toBe(ids.admin);
       });
     }
+
+    it('custom phone columns in CSV follow the downloading account’s phone visibility', async () => {
+      const path = '/reports/presales/inquiries-export?format=csv';
+      expect((await get('admin', path)).text).toContain('020 7946 0123');
+      await systemPrisma.user.update({ where: { id: ids.admin }, data: { revealContactPhones: false } });
+      try {
+        const res = await get('admin', path);
+        expect(res.text).toContain('••••••0123');
+        expect(res.text).not.toContain('020 7946 0123');
+      } finally {
+        await systemPrisma.user.update({ where: { id: ids.admin }, data: { revealContactPhones: null } });
+      }
+    });
 
     it.each(['sold-units', 'commission-summary', `:broker/customer-detail`])('broker %s CSV also needs the export permission', async (p) => {
       const path = `/reports/brokers/${p.replace(':broker', ids.broker)}`;

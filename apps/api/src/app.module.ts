@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { ContactPhoneAccessGuard } from './auth/guards/contact-phone-access.guard';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { HealthModule } from './health/health.module';
@@ -194,6 +195,7 @@ import { LOG_REDACTION_PATHS, serializeRequestForLog } from './common/logger/red
     { provide: APP_GUARD, useClass: SessionSurfaceGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
+    { provide: APP_GUARD, useClass: ContactPhoneAccessGuard },
     // Establishes ambient tenant/portal context for the rest of the
     // request. Runs as a global INTERCEPTOR, not a guard — Nest's fixed
     // pipeline order is middleware → guards → interceptors → pipes →

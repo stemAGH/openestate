@@ -117,6 +117,27 @@ The ZIP includes document metadata, not uploaded files, credentials, or a restor
 Use [Backup & Restore](docs/docs/installation.md) for whole-server recovery. The first CSV export
 supports up to 32 MiB of CSV content and fails without returning a partial file if it exceeds this limit.
 
+### Control who can see full customer phone numbers
+
+Open **Admin → Users → Edit User → Customer phone numbers**. **Allow full numbers**
+lets that staff member reveal or call a number in a lead list and see full numbers in
+record details. **Mask numbers** shows only the last four digits, including in standard
+company and lead CSV exports, without changing the stored records. The change takes
+effect on the staff member’s next request. Numbers already viewed or downloaded
+cannot be recalled.
+
+List previews stay masked for everyone. Company administrators can see full numbers by
+default; other staff need an explicit grant. Record and export permissions still apply.
+This does not modify the customer portal, attachments, or free-text notes.
+
+To collect a second number, open **Admin → Custom Fields → Applicant → Add Field**.
+Select **Phone number**, enter a label such as `Second phone` and a key such as
+`second_phone`, and leave **Required** unchecked if not everyone has one. Sales staff
+can fill it in when creating an inquiry. Staff with applicant-edit access can also
+add or update it on an existing applicant's 360° page. The field follows the same
+phone visibility permission in record views and exports. Clearly named legacy phone
+fields are masked too, without changing their saved values or their field types.
+
 ### Local development (dev servers, not a production install)
 
 ```bash

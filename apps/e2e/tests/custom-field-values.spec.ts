@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { readFixture } from '../fixtures/state';
 import { login, controlAfterLabel } from '../fixtures/actions';
-import { API_URL } from '../playwright.config';
+import { createSystemPrismaClient } from '@openestate/db';
+import { seedOrgChart } from '../fixtures/org-chart';
+import { API_URL, DATABASE_URL_SYSTEM } from '../playwright.config';
 
 // v0.2.3: custom field VALUES, end to end through the real UI.
 //
@@ -138,4 +140,48 @@ test('hard purge refuses to run until the field key is typed back', async ({ pag
   ]);
   expect(purgeRes.ok()).toBe(true);
   await expect(page.getByText(label)).toHaveCount(0);
+});
+
+test('define a Phone number field and collect a second number as a sales executive', async ({ page, browser }) => {
+  const fixture = readFixture('mastersCrud');
+  const stamp = Date.now();
+  const label = `Second phone ${stamp}`;
+  const name = `Second phone customer ${stamp}`;
+  const secondary = '020 7946 0123';
+  const prisma = createSystemPrismaClient(DATABASE_URL_SYSTEM);
+  const org = await seedOrgChart(prisma, fixture.companyId).finally(() => prisma.$disconnect());
+  const staff = await browser.newContext();
+
+  try {
+    await login(page, fixture);
+    await page.goto('/admin/custom-fields');
+    await page.getByRole('button', { name: 'APPLICANT', exact: true }).click();
+    await page.getByRole('button', { name: 'Add Field' }).click();
+    await controlAfterLabel(page, 'Label').fill(label);
+    await controlAfterLabel(page, 'Field Name').fill(`second_phone_${stamp}`);
+    await controlAfterLabel(page, 'Type').selectOption('PHONE');
+    await page.getByRole('button', { name: 'Create Field' }).click();
+    await expect(page.getByText(label, { exact: true })).toBeVisible();
+
+    const rep = await staff.newPage();
+    await login(rep, { ...fixture, adminEmail: org.repEmail, adminPassword: org.password });
+    await rep.goto('/presales/inquiries');
+    await rep.getByRole('button', { name: 'New inquiry' }).click();
+    await controlAfterLabel(rep, 'Applicant Name').fill(name);
+    await controlAfterLabel(rep, 'Phone').fill(`9${String(stamp).slice(-9)}`);
+    await rep.getByRole('textbox', { name: label }).fill(secondary);
+    const create = rep.waitForResponse((res) => res.url().endsWith('/inquiries') && res.request().method() === 'POST');
+    await rep.getByRole('button', { name: 'Create', exact: true }).click();
+    expect((await create).status()).toBe(201);
+    await rep.getByRole('link', { name, exact: true }).click();
+    const display = rep.getByTestId('inquiry-custom-field-display');
+    await expect(display).toContainText(label);
+    await expect(display).toContainText('••••••0123');
+    await expect(display).not.toContainText(secondary);
+
+    await page.goto(rep.url());
+    await expect(page.getByTestId('inquiry-custom-field-display')).toContainText(secondary);
+  } finally {
+    await staff.close();
+  }
 });
