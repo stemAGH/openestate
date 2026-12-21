@@ -66,8 +66,9 @@ sudo ./install-native.sh --server-name crm.yourcompany.com
 ```
 
 `--server-name` is what nginx matches on, so use a hostname that actually
-resolves to this server. If you're just trying it out on a LAN box with no
-DNS, the install is also reachable at the server's IP address directly.
+resolves to this server. For an IP-only test, omit `--server-name`, set
+`CORS_ALLOWLIST` in `/etc/openestate/openestate.env` to the exact browser
+origin (including the scheme), then run `sudo systemctl restart openestate-api`.
 
 **Ubuntu target:** 24.04 LTS. A v0.9.1 → v0.10.0 upgrade and rollback were rehearsed on Ubuntu 24.04. See the [Installation Guide](docs/docs/installation.md) for server requirements.
 
