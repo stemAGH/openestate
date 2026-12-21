@@ -40,7 +40,7 @@
     "ioredis": "^5.4.2",
     "jszip": "3.10.1",
     "multer": "^2.2.0",
-    "nestjs-pino": "^4.3.1",
+    "nestjs-pino": "^5.2.1",
     "nestjs-zod": "^4.3.1",
     "otpauth": "^9.5.1",
     "passport": "^0.7.0",
