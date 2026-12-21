@@ -5,7 +5,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Nothing yet. Release notes (draft): [next-release-notes.md](docs/releases/next-release-notes.md).
+Release notes (draft): [next-release-notes.md](docs/releases/next-release-notes.md).
+
+### Added
+
+- Administrators can grant or deny full customer phone visibility per staff account,
+  without changing the records or exports that user can access. Lists remain masked
+  by default; permitted staff can reveal individual contact numbers.
+- The **Phone number** custom field type supports optional secondary numbers and
+  preserves leading zeros and country codes.
+
+### Changed
+
+- Customer phone numbers in record views and supported CSV exports now respect
+  each staff member's phone visibility setting. Clearly named legacy phone custom
+  fields are also masked without rewriting stored values.
 
 ## [0.10.1] - 2026-12-15
 

@@ -4,15 +4,13 @@ Cross-phase follow-ups that were consciously deferred, with the phase where
 they're expected to land. Each entry should say *what*, *why deferred*, and
 *what unblocks it*.
 
-## v0.10.1, first item: a role permission to see full phone numbers in lists
+## Customer phone visibility: candidate
 
-Role permission to see full phone numbers in list views (e.g. `presales.contact.view-full`).
-Default: granted to no role, so upgrades change nothing; admins grant it per role. With it,
-list endpoints and screens return and show full numbers. Without it, masked as today. Logs
-stay masked always; exports and detail pages unchanged. Update CLAUDE.md's masking rule to
-name the exception. Needs: per-caller masking in each list service, seed-baseline handling
-(granted to none), supertest per list endpoint with and without the permission, Playwright
-for both, and mutation checks. Starts with a Phase 0 plan after v0.10.0 is tagged.
+The per-user implementation supersedes the earlier proposal for a role permission
+that would expose full numbers directly in lists. Lists remain masked; eligible
+users can reveal a number on demand. Customer record details and supported CSV
+exports enforce the per-user policy. Phone number custom fields follow the same
+policy. See the draft [next release notes](releases/next-release-notes.md).
 
 ## v0.10.1: found in the v0.10.0 functional sweep (2026-11-12), owner's ruling pending or planned
 
