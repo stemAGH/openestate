@@ -303,14 +303,15 @@ systemctl reload-or-restart nginx
 
 log "Waiting for the API to become healthy..."
 if wait_for_health "http://127.0.0.1:3000/api/v1/health" 60; then
-  log "OpenEstate is up: http://${SERVER_NAME}/ (staff), http://${SERVER_NAME}/portal/ (customer/broker portal)"
-  log "The seed step above printed a one-time initial admin email + random"
-  log "password — scroll up in this terminal to find it (also in: journalctl -u openestate-api)."
   if [ "$SERVER_NAME" = "_" ]; then
-    warn "No --server-name was given — CORS_ALLOWLIST in ${ENV_FILE} still says"
-    warn "'http://localhost'. Edit it to your real domain/IP and 'systemctl restart"
-    warn "openestate-api' before logging in from a browser at another address."
+    log "OpenEstate is up. Use your server IP for staff and /portal/ for the portal."
+    warn "Check CORS_ALLOWLIST in ${ENV_FILE} before signing in from another host."
+    warn "Set the exact browser origin and run 'sudo systemctl restart openestate-api' after edits."
+  else
+    log "OpenEstate is up: http://${SERVER_NAME}/ (staff), http://${SERVER_NAME}/portal/ (customer/broker portal)"
   fi
+  log "On first seed, save the initial login printed above in this terminal."
+  log "If lost, see section 8 of the installation guide for staff password recovery."
 else
   die "API did not become healthy in time. Check: systemctl status openestate-api && journalctl -u openestate-api -n 100"
 fi

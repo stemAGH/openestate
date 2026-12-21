@@ -36,32 +36,13 @@ an integration.
 - Ubuntu 22.04 LTS or 24.04 LTS. Other systemd-based distros likely work
   but aren't tested — the install script assumes `apt`-family package
   names in its error messages.
-- **Tested platforms**: Ubuntu 25.10 with PostgreSQL 17 is the one
-  genuinely re-verified end-to-end on a real VM — fresh install, real
-  HTTP login, upgrade/rollback, backup/restore, uninstall — repeated
-  across multiple sessions. **Ubuntu 24.04 LTS with PostgreSQL 16 is the
-  documented target, not a currently-confirmed one**: an earlier session
-  claimed to have verified it, but a later session's own attempt to
-  re-verify used the same 25.10 box by mistake and never actually touched
-  a 24.04 machine. Treat 24.04 as unverified until it's checked again on a real 24.04
-  box, not assumed from the 25.10 result. The scripts only check that a
-  `psql` client is present, never an exact major version, so newer Ubuntu
-  releases that ship a newer default PostgreSQL (25.10 ships 17, not 16)
-  work without any script changes — `sudo apt-get install -y postgresql`
-  is enough; only pin `postgresql-16` specifically if you need that exact
-  major version.
-  A `native-install` CI job (`.github/workflows/ci.yml`) runs the same
-  install on a real `ubuntu-latest` GitHub-hosted runner on every push
-  as the ongoing automated guarantee, and is green: the install step
-  completes, and the health-check and login-over-HTTP steps both
-  actually execute and pass. (History for the curious: this job spent a
-  while red with a runner-specific SIGSEGV crash-loop, eventually traced
-  to the `argon2` password-hashing package's native module — never
-  fully root-caused despite two thorough investigations, but real
-  enough that it had by then caused two separate deployment failures on
-  two different platforms. Fixed by replacing it with `@node-rs/argon2`
-  — same PHC-format hashes, confirmed cross-compatible with existing
-  stored passwords before the swap, no migration needed.)
+- **Verification history.** The v0.9.1 to v0.10.0 upgrade and rollback were
+  rehearsed on Ubuntu 24.04 LTS. Earlier end-to-end checks also covered
+  Ubuntu 25.10 with PostgreSQL 17. Check the release notes for your version.
+  The native CI job tests installation, API health, login and staff
+  password recovery on a disposable Ubuntu runner. The commands below
+  target Ubuntu 24.04 and PostgreSQL 16. If your distribution packages a
+  newer PostgreSQL release, use its matching server and client packages.
 - Architecture: x86_64 (amd64). ARM is not yet officially supported.
 - Minimum: 2 vCPU, 4 GB RAM, 40 GB disk. Recommended for a real company:
   4 vCPU, 8 GB RAM, 80 GB+ disk (grows with document/receipt volume).
@@ -90,12 +71,8 @@ sudo apt-get install -y git curl openssl build-essential python3
 curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
 sudo apt-get install -y nodejs
 
-# PostgreSQL. Ubuntu 22.04/24.04 package 16 under an explicit name;
-# 25.04 and later dropped that package and ship 17 as the default.
-# Use whichever matches your release — any recent major works, the
-# installer only checks that a psql client exists.
-sudo apt-get install -y postgresql-16 postgresql-client-16   # 22.04 / 24.04
-# sudo apt-get install -y postgresql postgresql-client       # 25.04+
+# PostgreSQL 16 on the Ubuntu 24.04 target
+sudo apt-get install -y postgresql-16 postgresql-client-16
 sudo systemctl enable --now postgresql
 
 # Redis
@@ -116,8 +93,6 @@ package at a time.
   (run after `install-native.sh`, against the site config it installs at
   `/etc/nginx/sites-available/openestate`) or another TLS-terminating
   proxy in front. The installer itself does not configure TLS.
-- An outbound SMTP account and an SMS provider account (MSG91/Textlocal or
-  similar) for notifications — optional at install time, configurable later.
 
 ---
 
@@ -127,15 +102,20 @@ SSH into your server as a user with sudo access, install the prerequisites
 above, then clone the repository and run the installer from inside it:
 
 ```bash
-git clone https://github.com/stemAGH/openestate.git /opt/openestate-src
+sudo git clone --branch v0.10.1 https://github.com/stemAGH/openestate.git /opt/openestate-src
 cd /opt/openestate-src/deploy/native
 sudo ./install-native.sh --server-name crm.yourcompany.com
 ```
 
-(Omit `--server-name` for an IP-only install — nginx will listen on any
-hostname. You can change it later by re-running with the flag, or editing
-`/etc/nginx/sites-available/openestate` and `CORS_ALLOWLIST` in
-`/etc/openestate/openestate.env` directly.)
+Use the published release tag. An unpinned clone can include unreleased
+changes. For upgrades use [section 6](#6-upgrading-to-a-new-version).
+
+Use the hostname you control. For an IP-only install omit `--server-name`.
+Before signing in, check that `CORS_ALLOWLIST` in
+`/etc/openestate/openestate.env` includes the exact browser origin (scheme,
+host and any nonstandard port). The IP-only default is `http://localhost`.
+Update the origin when enabling HTTPS. Restart with
+`sudo systemctl restart openestate-api` after editing the environment.
 
 The script verifies prerequisites, then:
 1. Creates the `openestate` system user (no login shell) and the standard
@@ -144,7 +124,7 @@ The script verifies prerequisites, then:
 2. Generates `/etc/openestate/openestate.env` (if it doesn't already
    exist) with cryptographically random secrets — database passwords, JWT
    signing keys, PAN/TOTP/plugin encryption keys. If the file already
-   exists, the script leaves it alone (delete it first for fresh secrets).
+   exists, the script leaves it alone. Preserve it with your backups.
 3. Creates the `openestate` database and the `openestate_app`/
    `openestate_system` Postgres roles (`setup-database.sh` — safe to
    re-run, and runnable standalone if your DBA manages Postgres
@@ -157,11 +137,10 @@ The script verifies prerequisites, then:
    defaults, standard roles, sample charge types).
 6. Installs and starts the `openestate-api` systemd service and the nginx
    site config.
-7. Prints a **randomly generated initial admin password** — shown exactly
-   once, for the initial seeded login `admin@demo-realty.com`. Copy it
-   immediately; it's also visible afterward via
-   `journalctl -u openestate-api` if you scroll back far enough, but isn't
-   stored in plaintext anywhere. See §8 if you lose it.
+7. On first seed, prints the initial login `admin@demo-realty.com` and a
+   random password in the installer terminal. Save it privately. The seed
+   runs separately from the API service. If you miss the password, follow
+   [staff recovery](#8-recovering-a-lost-admin-password-or-2fa).
 
 Total time: 5–15 minutes depending on server speed (most of it is the
 first `pnpm install`/build).
@@ -202,7 +181,7 @@ the web and portal apps keep working.
    `http://your-server-ip/`).
 2. Log in with `admin@demo-realty.com` (the initial seeded login) and the
    printed password. You can create additional admin accounts with a real
-   email afterward via Settings → Users.
+   email afterward via Admin → Users.
 3. **You will be forced to change your password immediately** — this is
    enforced, not optional.
 4. **Enable two-factor authentication (TOTP)** on the admin account — go to
@@ -218,7 +197,7 @@ the web and portal apps keep working.
    thresholds against current law before your first real transaction —
    these change with government notifications and OpenEstate does not
    auto-update them.
-7. **Create staff roles and users**: Settings → Users — create accounts for
+7. **Create staff roles and users**: Admin → Users — create accounts for
    your sales managers, sales executives, and accounts team. Assign the
    pre-seeded roles (`sales_manager`, `sales_executive`, `accounts`) or
    customize permissions.
@@ -316,11 +295,13 @@ journalctl -u openestate-api -n 200    # last 200 lines
 
 ### nginx access log privacy
 
-The native site logs client address, time, method, normalized path, protocol,
+On the development branch after v0.10.1, the native site logs client address, time, method, normalized path, protocol,
 status and response size. It omits query strings and Referer. This applies to
 new access entries for this site. Existing logs, nginx error logs, upstream
 proxies and other sites are unchanged. Treat logs as sensitive. Keep personal
 data out of URL paths.
+
+For v0.10.1, use the [manual logging instructions](https://github.com/stemAGH/openestate/blob/v0.10.1/docs/releases/v0.10.0-release-notes.md) before using phone searches.
 
 The updated upgrade script applies this format after the API health check
 on an unchanged stock site. **For the first upgrade from v0.10.1 or earlier**,
@@ -530,22 +511,21 @@ money.
 
 ## 8. Recovering a lost admin password or 2FA
 
+Use a private server terminal. Replace `admin@example.com` in both examples
+with the staff account’s **current** email, including any change since first
+login. The initial seeded address is `admin@demo-realty.com`.
+
 ```bash
 cd /opt/openestate-src/deploy/native
-sudo ./reset-admin-password.sh --email admin@demo-realty.com
+sudo ./reset-admin-password.sh --email admin@example.com
 ```
 
 This resets a **staff** user's password hash directly in the database via
 `DATABASE_URL_SYSTEM`, clears any account lockout, and revokes every
-existing session for that user. Omit `--password` (as above) and it
-generates a random one and prints it once — copy it immediately, it's not
-shown again and isn't stored in plaintext anywhere. Pass `--password
-NEW_PW` instead if you'd rather set one yourself (minimum 12 characters).
-Swap the `--email` for a different admin account if you're recovering one
-other than the seeded default; it refuses portal-linked accounts
-(customer/broker) by design — see below for those. Requires server access
-— this is intentional (nobody, including us, can reset your password
-remotely; your data is yours).
+existing session for that user. The generated password appears once in
+the terminal. Save it securely and change it after signing in. Prefer this
+default over passing a password on the command line, which can expose it
+in shell history. For a customer or broker use the in-app actions below.
 
 **Two-factor authentication stays on unless you ask for it to be cleared.**
 If the account has 2FA on, the script resets the password, then warns you
@@ -553,7 +533,7 @@ If the account has 2FA on, the script resets the password, then warns you
 authenticator and recovery codes. To clear 2FA as well:
 
 ```bash
-sudo ./reset-admin-password.sh --email admin@demo-realty.com --clear-2fa
+sudo ./reset-admin-password.sh --email admin@example.com --clear-2fa
 ```
 
 That clears the 2FA secret, recovery codes and 2FA lockout along with

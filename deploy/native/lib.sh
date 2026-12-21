@@ -183,10 +183,15 @@ wait_for_health() {
 # failed seed as only a warning, so a broken tsx would otherwise go unnoticed).
 # Prints the reason on stderr and fails at the first problem.
 verify_launchers() {
-  local bin="$1/node_modules/.bin" name out
+  local bin="$1/node_modules/.bin" name out target
   for name in prisma tsx; do
     [ -e "${bin}/${name}" ] || { echo "Deployed launcher ${bin}/${name} is missing." >&2; return 1; }
     [ -x "${bin}/${name}" ] || { echo "Deployed launcher ${bin}/${name} is not executable." >&2; return 1; }
+    target="$(realpath -e "${bin}/${name}")" || return 1
+    if [[ $target != "$1/node_modules/"* ]]; then
+      echo "Deployed launcher ${bin}/${name} resolves outside the release." >&2
+      return 1
+    fi
     out="$(CHECKPOINT_DISABLE=1 PRISMA_HIDE_UPDATE_MESSAGE=1 "${bin}/${name}" --version 2>&1)" \
       || { echo "Deployed launcher ${bin}/${name} did not run (${name} --version failed): ${out}" >&2; return 1; }
   done
@@ -196,17 +201,10 @@ verify_launchers() {
 # API_DIR) and prints its output afterwards, never through a pipe, so CMD's own
 # exit status decides. If CMD fails, or the deployed launchers fail
 # verify_launchers, all of CMD's output is printed unchanged and this fails.
-# Otherwise two kinds of line are left out:
-#   - "Failed to create bin at STRAY_DIR/node_modules/.bin/..." (pnpm 9's
-#     second bin pass into the stray tree; see build_release);
-#   - exactly pnpm's "Failed to create bin at API_DIR/node_modules/.bin/prisma.
-#     ENOENT: ..., chmod '...'" warning. pnpm prints it intermittently (3 times
-#     in 14 CI runs up to 2026-11-03, always for prisma) while the launcher works
-#     right after; the cause inside pnpm is not established. It is hidden only
-#     because verify_launchers has just proved that launcher works, and a line
-#     says so. Any other launcher, path or error stays visible.
+# On success omit only the stray tree's bin messages (see build_release).
+# Keep every warning for the real release, even after successful verification.
 run_api_deploy() {
-  local api stray="$2" out rc known hidden
+  local api stray="$2" out rc
   api="$(realpath -m "$1")"
   shift 2
   out="$(mktemp)" || return 1
@@ -221,36 +219,13 @@ run_api_deploy() {
     cat "$out"; rm -f "$out"
     return 1
   fi
-  known="Failed to create bin at ${api}/node_modules/.bin/prisma. ENOENT: no such file or directory, chmod '${api}/node_modules/.bin/prisma'"
-  # One rule for both counting and hiding: after removing colour codes, turning
-  # pnpm's thin spaces (U+2009, as in " <ts>WARN<ts> ") into spaces and trimming
-  # trailing whitespace, the line must be exactly optional leading whitespace,
-  # "WARN", whitespace, then $known. Appended or prefixed text, the message
-  # inside another diagnostic, or a missing WARN prefix all stay visible.
-  local classify='
-    function known_line(l) {
-      gsub(esc "\\[[0-9;]*m", "", l)
-      gsub(ts, " ", l)
-      sub(/[ \t\r]+$/, "", l)
-      if (sub(/^[ \t]*WARN[ \t]+/, "", l) != 1) return 0
-      return l == k
-    }
-    index($0, s) { next }
-    known_line($0) { n++; next }
-    mode == "filter" { print }
-    END { if (mode == "count") print n + 0 }'
-  local -a vars=(-v s="Failed to create bin at ${stray}/node_modules/.bin/" -v k="$known"
-    -v esc="$(printf '\033')" -v ts="$(printf '\342\200\211')")
-  if ! hidden="$(awk "${vars[@]}" -v mode=count "$classify" "$out")" \
-      || ! awk "${vars[@]}" -v mode=filter "$classify" "$out"; then
+  if ! awk -v s="Failed to create bin at ${stray}/node_modules/.bin/" \
+      'index($0, s) == 0 { print }' "$out"; then
     rm -f "$out"
     echo "Could not print the API deploy output." >&2
     return 1
   fi
   rm -f "$out"
-  if [ "$hidden" -gt 0 ]; then
-    log "pnpm printed its transient launcher warning for .bin/prisma (${hidden} line(s), hidden): prisma and tsx were verified to exist, be executable and run, so the deployed tree is usable."
-  fi
   log "Deployed launchers verified: prisma, tsx."
 }
 
@@ -312,15 +287,17 @@ build_release() {
     # from apps/api, a stray tree such as
     # /opt/openestate-src/apps/openestate/releases/<id>/api. It prints "Failed to
     # create bin at <stray>/node_modules/.bin/<name>" for the dev-only tools that
-    # are not there (browserslist, webpack, vite, terser). The real release tree
-    # is not affected. run_api_deploy hides exactly those lines (and, once the
-    # real tree's launchers are verified, pnpm's transient .bin/prisma warning),
-    # and the stray tree is removed below.
+    # are not there (browserslist, webpack, vite, terser). Only those
+    # stray paths are filtered after successful launcher verification.
+    #
+    # pnpm's concurrent shim writers can unlink the same launcher between
+    # creation and chmod. On Linux, link directly to the package executable
+    # instead. Scope this setting to staging the production API.
     local rel stray tail
     rel="$(realpath -m --relative-to="$(pwd)" "${release_dir}/api")"
     stray="$(realpath -m "apps/api/${rel}")"
     run_api_deploy "${release_dir}/api" "$stray" \
-      pnpm --filter @openestate/api deploy --prod "${release_dir}/api" || exit 1
+      pnpm --filter @openestate/api deploy --prod --config.prefer-symlinked-executables=true "${release_dir}/api" || exit 1
     if [ "${rel#../}" != "$rel" ] && [ "$stray" != "$(realpath -m "${release_dir}/api")" ] && [ -d "$stray" ]; then
       # The stray tree mirrors the path below the common ancestor, ending in
       # this build's new release id, so nothing else can live in it. Its
@@ -516,3 +493,15 @@ print_post_migrate_findings() {
     warn "================================================================"
   fi
 }
+
+# Generated base64url passwords can start with "-". Read exact bytes on
+# stdin so Node cannot parse them as flags or expose them in its argv.
+hash_reset_password() (
+  cd "$1" || return 1
+  node -e "
+    const argon2 = require('@node-rs/argon2');
+    const password = require('node:fs').readFileSync(0, 'utf8');
+    argon2.hash(password, { algorithm: argon2.Algorithm.Argon2id })
+      .then(hash => process.stdout.write(hash));
+  "
+)

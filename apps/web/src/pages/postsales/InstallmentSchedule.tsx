@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatInr, PERMISSIONS } from '@openestate/shared';
+import { formatDate, formatDateTime, formatInr, PERMISSIONS } from '@openestate/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import DataTable, { type Column } from '../../components/DataTable';
@@ -133,7 +133,7 @@ export default function InstallmentSchedule() {
       // §2, consumer #10.
       render: (i) =>
         i.dueDate ? (
-          new Date(i.dueDate).toLocaleDateString('en-IN')
+          formatDate(i.dueDate)
         ) : (
           <span className="italic text-slate-400">Not yet due — awaiting stage completion</span>
         ),
@@ -286,7 +286,7 @@ export default function InstallmentSchedule() {
             .map((v) => (
               <div key={v.id} className="rounded-lg border border-slate-200 bg-white p-4">
                 <div className="text-sm text-slate-600">
-                  {v.name} (v{v.version}) — created {new Date(v.createdAt).toLocaleString()}
+                  {v.name} (v{v.version}) — created {formatDateTime(v.createdAt)}
                 </div>
                 <DataTable columns={columns} data={v.installments} />
               </div>

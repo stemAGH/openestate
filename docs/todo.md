@@ -45,9 +45,8 @@ Each has a written plan (root cause, options, tests, frozen code touched); none 
   server's or the UTC day**, a day behind IST between 00:00 and 05:30 IST (seen at 00:2x
   IST: the wizard defaulted to the previous day, and a rule attached then showed "from"
   the previous day). Move both to the IST day (`istDayBounds` / `formatDate`).
-- **Old date formats on the wizard's Confirm step (`2026-11-08`) and the installment
-  schedule (`8/11/2026`).** Both screens were frozen by PR #86; move them to the shared
-  DD-MM-YYYY formatter (the schedule is planned for the accounts UI PR).
+- **The booking wizard still shows YYYY-MM-DD on Confirm.** Use the shared
+  DD-MM-YYYY formatter there. Installment due dates now use the IST formatter.
 - **The wizard offers payment-plan templates with no milestones** (on the test bed, 3 of
   5), and booking with one is refused ("Template has no milestones"). Hide or disable
   templates without milestones. After that refusal the message also stays on screen when a
