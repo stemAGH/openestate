@@ -314,6 +314,39 @@ journalctl -u openestate-api -n 200    # last 200 lines
 
 ---
 
+### nginx access log privacy
+
+The native site logs client address, time, method, normalized path, protocol,
+status and response size. It omits query strings and Referer. This applies to
+new access entries for this site. Existing logs, nginx error logs, upstream
+proxies and other sites are unchanged. Treat logs as sensitive. Keep personal
+data out of URL paths.
+
+The updated upgrade script applies this format after the API health check
+on an unchanged stock site. **For the first upgrade from v0.10.1 or earlier**,
+the old script can finish running after checking out the new files. After a
+successful upgrade to a version containing the helper, run it once from the
+updated source tree. Repeating it on a matching site is safe.
+
+```bash
+cd /opt/openestate-src/deploy/native
+sudo bash nginx/update-access-log.sh
+```
+
+A failed configuration test or reload restores the previous site. A warning
+means that access logging needs review even if the application upgraded.
+The helper leaves custom sites (including Certbot edits) untouched. For
+those, define the template's `log_format openestate_native_path` once at
+`http` scope. Use `access_log /var/log/nginx/access.log openestate_native_path;`
+inside each OpenEstate server block. Check for additional or overriding
+`access_log` directives in server and location blocks. An existing path-only
+format from the v0.10.0 instructions can stay in place. Validate with
+`sudo nginx -t && sudo systemctl reload nginx`. Send a synthetic search with
+a unique query and Referer. Confirm that new entries show the path and status
+without either marker.
+
+---
+
 ## 6. Upgrading to a new version
 
 ```bash
