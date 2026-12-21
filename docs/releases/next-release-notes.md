@@ -55,3 +55,19 @@ Keep the previous application release and a verified pre-upgrade backup.
 Restoring a database and uploads alone does not switch the running application
 back. Rehearse recovery on an isolated copy and compare login, booking totals,
 receipt allocations, remaining balances and uploads before resuming writes.
+
+## Known limits carried forward
+
+The [v0.10.0 notes](v0.10.0-release-notes.md) described several plans for
+v0.10.1. Those dates were forecasts. The following limits still apply.
+
+- The standard Accounts role lacks the customer lookup used by Receipt Entry
+  and access to the broker screen. Post-sales reports can be limited to the
+  caller's own bookings. Review these workflows using the intended staff roles.
+- The booking wizard lists active GST rates without filtering by the booking
+  date. Check the applicable rate before confirming a booking.
+- Transfers take effect immediately. A transferred booking needs a payment
+  plan created separately on the installment schedule. Transfers, refunds and
+  interest waivers are API-only. Review them against the ledger before acting.
+- The booking date display change does not move the delay-interest rule's
+  effective day to IST. That calculation still uses the UTC day.
