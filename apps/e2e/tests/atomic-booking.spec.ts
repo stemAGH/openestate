@@ -47,6 +47,7 @@ test.describe('atomic booking', () => {
   });
 
   async function wizardToPlanStep(page: Page, unitId: string) {
+    await page.clock.setFixedTime(new Date('2026-12-31T18:30:00Z'));
     await page.goto('/postsales/bookings/new');
     await page.getByRole('button', { name: '+ New applicant not found above' }).click();
     await page.getByPlaceholder('Full name').fill(`E2E Atomic ${Date.now()}`);
@@ -54,6 +55,9 @@ test.describe('atomic booking', () => {
     await page.getByRole('button', { name: 'Create & select' }).click();
     await page.getByRole('button', { name: 'Next' }).click();
 
+    const bookingDate = controlAfterLabel(page, 'Booking date');
+    await expect(bookingDate).toHaveValue('2027-01-01');
+    await page.clock.setFixedTime(new Date());
     const projectSelect = page.locator('select').filter({ has: page.locator('option', { hasText: 'Select a project' }) });
     const unitSelect = page.locator('select').filter({ has: page.locator('option', { hasText: 'Select an available unit' }) });
     await Promise.all([
@@ -64,6 +68,9 @@ test.describe('atomic booking', () => {
     await unitSelect.selectOption(unitId);
     await controlAfterLabel(page, 'Agreed base price (₹)').fill(BASE_RUPEES);
     await controlAfterLabel(page, 'GST rate for base price').selectOption(gst5);
+    await bookingDate.fill('');
+    await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await bookingDate.fill('2026-12-30');
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('button', { name: 'Next' }).click(); // no co-applicants
     await expect(page.getByTestId('total-payable')).toHaveText('Total payable (GST included): ₹10,50,000.00');
@@ -85,6 +92,7 @@ test.describe('atomic booking', () => {
     await expect(page.getByTestId('plan-total-check')).toContainText('Matches the total');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByTestId('confirm-total-payable')).toHaveText('₹10,50,000.00');
+    await expect(page.getByText('30-12-2026', { exact: true })).toBeVisible();
     await page.getByLabel('Delay interest').selectOption('NONE');
 
     const [res] = await Promise.all([
@@ -97,6 +105,7 @@ test.describe('atomic booking', () => {
 
     const bookings = await prisma.booking.findMany({ where: { unitId: units.clean }, include: { paymentPlans: true } });
     expect(bookings).toHaveLength(1);
+    expect(bookings[0].bookingDate.toISOString().slice(0, 10)).toBe('2026-12-30');
     expect(bookings[0].agreedPricePaise).toBe(1_050_000_00n);
     expect(bookings[0].paymentPlans).toHaveLength(1);
   });

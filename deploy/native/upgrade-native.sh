@@ -261,6 +261,8 @@ systemctl restart openestate-api
 
 log "Waiting for the API to become healthy..."
 if wait_for_health "http://127.0.0.1:3000/api/v1/health" 60; then
+  # Older upgrade scripts can also run the helper separately after --ref.
+  bash "$SCRIPT_DIR/nginx/update-access-log.sh" || warn "Application upgraded, but nginx privacy update needs attention. See the installation guide."
   log "Upgrade complete: ${RELEASE_DIR}"
 else
   warn "Healthcheck failed after cutover — rolling code back to ${PREVIOUS_RELEASE}."

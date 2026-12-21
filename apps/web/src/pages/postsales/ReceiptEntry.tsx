@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { formatInr } from '@openestate/shared';
+import { formatInr, istDateInput } from '@openestate/shared';
 import { api, downloadFile } from '../../lib/api';
 
 interface ApplicantRow {
@@ -47,7 +47,7 @@ export default function ReceiptEntry() {
   const [phoneSearch, setPhoneSearch] = useState('');
   const [applicant, setApplicant] = useState<ApplicantRow | null>(null);
   const [bookingId, setBookingId] = useState('');
-  const [receiptDate, setReceiptDate] = useState(new Date().toISOString().slice(0, 10));
+  const [receiptDate, setReceiptDate] = useState(() => istDateInput(new Date()));
   const [mode, setMode] = useState('NEFT');
   const [grossRupees, setGrossRupees] = useState('');
   const [bankId, setBankId] = useState('');

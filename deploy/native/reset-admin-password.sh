@@ -78,10 +78,7 @@ fi
 [ "${#NEW_PASSWORD}" -ge 12 ] || die "Password must be at least 12 characters."
 
 log "Hashing new password..."
-NEW_HASH="$(cd "${RELEASE_DIR}/api" && node -e "
-const argon2 = require('@node-rs/argon2');
-argon2.hash(process.argv[1], { algorithm: argon2.Algorithm.Argon2id }).then((h) => process.stdout.write(h));
-" "$NEW_PASSWORD")"
+NEW_HASH="$(printf '%s' "$NEW_PASSWORD" | hash_reset_password "${RELEASE_DIR}/api")"
 [ -n "$NEW_HASH" ] || die "Hashing failed — got an empty hash."
 
 DATABASE_URL_SYSTEM="$(grep -m1 '^DATABASE_URL_SYSTEM=' "$ENV_FILE" | cut -d= -f2-)"

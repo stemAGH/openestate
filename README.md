@@ -8,57 +8,7 @@ OpenEstate is AGPL-3.0 licensed. Install it natively on your own server —
 your own PostgreSQL and Redis, a systemd service, standard Linux paths —
 like you would Zabbix or Wazuh, not a stack of containers you don't control.
 
-> **Status: v0.8.5 — the core sales funnel works end to end for a first
-> pilot, with a short list of known gaps worth reading before you rely on
-> it.** Auth/RBAC, multi-tenancy, inventory (including plotted/farmhouse
-> land sales, not just apartment-style units), a configurable lead-stage
-> pipeline, manager-hierarchy-scoped lead visibility, pre-sales (including
-> an expanded reporting suite), the post-sales ledger, brokers/commissions,
-> both portals, plugins, webhooks, and custom fields are all built and
-> exercised end to end in a real browser against a real install. v0.8.5
-> is a security fix: in a shared browser, one signed-in account could see
-> another's data or act as another account, so every install should upgrade;
-> read the [v0.8.5 release notes](docs/releases/v0.8.5-release-notes.md)
-> first, because it needs a newer browser. v0.8.4
-> hardens upgrades and the database and changes some behaviour (the API
-> now listens on 127.0.0.1 only, and the upgrade script refuses to go
-> backwards); read the
-> [v0.8.4 release notes](docs/releases/v0.8.4-release-notes.md) before
-> upgrading. v0.8.3
-> is a security fix: a broker portal session could download customers'
-> stored documents. Every install should upgrade; see the
-> [CHANGELOG](CHANGELOG.md). v0.8.2
-> is a security fix: an administrator could act beyond their own
-> permissions (including promoting themselves to super_admin). Every
-> install should upgrade; see the [CHANGELOG](CHANGELOG.md). v0.8.1
-> is a security fix: a signed-in customer or broker portal session could
-> call staff API routes. Every install should upgrade; see the
-> [CHANGELOG](CHANGELOG.md). v0.8.0
-> adds a safety net against accidentally storing Aadhaar numbers in custom
-> fields (deterrence, not prevention — see the
-> [v0.8.0 release notes](docs/releases/v0.8.0-release-notes.md)); v0.7.1
-> is a security fix to the audit log — most create, update and delete
-> actions had never been recorded, and rows had no user or IP; if you're on
-> an earlier version, read the [v0.7.1 release notes](docs/releases/v0.7.1-release-notes.md);
-> v0.7.0 lets an admin clear a user's two-factor authentication — staff, portal,
-> or a locked-out sole admin via the break-glass CLI — closing the last
-> account-recovery gap; v0.6.1 fixes recovery-code sign-in on the staff
-> two-factor screen; v0.6.0 added admin-issued, one-time password-reset
-> links for staff and portal users (no mail server needed) and cross-links
-> between the staff and portal login screens; v0.5.0 was a security release
-> that closed a two-factor-authentication bypass and made 2FA codes
-> resistant to guessing — see [SECURITY.md](SECURITY.md) if you're running
-> a version before that. Before
-> onboarding a real customer, read
-> [Known gaps](docs/docs/features-and-usage.md#known-gaps-before-you-run-a-real-project-on-this) —
-> a Unit-level custom field can be defined but never captured, and
-> `Project.isActive` has no enforced effect anywhere yet.
-> See [CHANGELOG.md](CHANGELOG.md) for what each release added and
-> [docs/todo.md](docs/todo.md) for the full gap list.
-
-**Live demo:** coming soon — not yet hosted publicly. In the meantime, the
-native install below takes about 15 minutes on a spare Ubuntu box (LAN or
-cloud) and seeds a demo company you can click through yourself.
+**Latest release: [v0.10.1](https://github.com/stemAGH/openestate/releases/tag/v0.10.1).** This release adds a company data export (CSV ZIP), a live staff clock, and app version information in Settings. See the [changelog](CHANGELOG.md) for earlier releases and the [known gaps](docs/docs/features-and-usage.md#known-gaps-before-you-run-a-real-project-on-this) before onboarding a real project.
 
 ## Why OpenEstate
 
@@ -110,25 +60,17 @@ sudo apt-get install -y redis-server nginx
 not writable by a normal user.
 
 ```bash
-sudo git clone https://github.com/stemAGH/openestate.git /opt/openestate-src
+sudo git clone --branch v0.10.1 https://github.com/stemAGH/openestate.git /opt/openestate-src
 cd /opt/openestate-src/deploy/native
 sudo ./install-native.sh --server-name crm.yourcompany.com
 ```
 
 `--server-name` is what nginx matches on, so use a hostname that actually
-resolves to this server. If you're just trying it out on a LAN box with no
-DNS, the install is also reachable at the server's IP address directly.
+resolves to this server. For an IP-only test, omit `--server-name`, set
+`CORS_ALLOWLIST` in `/etc/openestate/openestate.env` to the exact browser
+origin (including the scheme), then run `sudo systemctl restart openestate-api`.
 
-**Verified on:** Ubuntu 25.10 (PostgreSQL 17) — a full clean-VM install
-from these exact commands, ending in a working login and a completed
-booking, repeated across multiple sessions. Ubuntu 24.04 (PostgreSQL 16)
-is the documented target and is exercised by CI's `native-install` job on
-`ubuntu-latest`, but a hand-verified real-24.04-box pass has not been
-independently reconfirmed since an earlier session's own claim of having
-done one — treat 24.04 as unverified until it's re-checked on a real box
-rather than assuming that claim still holds (see §2 of the
-[Installation Guide](docs/docs/installation.md) and CLAUDE.md's decisions
-log for the same caveat). Other distributions are unverified.
+**Ubuntu target:** 24.04 LTS. A v0.9.1 → v0.10.0 upgrade and rollback were rehearsed on Ubuntu 24.04. See the [Installation Guide](docs/docs/installation.md) for server requirements.
 
 This creates a dedicated `openestate` system user, builds the app from
 source, sets up the database roles, installs a systemd service
@@ -136,6 +78,66 @@ source, sets up the database roles, installs a systemd service
 prints the URL to open plus a one-time random admin password. See the
 [Installation Guide](docs/docs/installation.md) for the full SOP —
 first-login checklist, backups, upgrades, and troubleshooting.
+
+### Upgrade an existing native install
+
+Read the [v0.10.1 release notes](https://github.com/stemAGH/openestate/releases/tag/v0.10.1) first. For a live server, verify that you can restore a backup before upgrading, and test the upgrade on a separate copy if possible. Run this on the OpenEstate server (use your actual source checkout path if different):
+
+```bash
+cd /opt/openestate-src/deploy/native
+sudo ./upgrade-native.sh --ref v0.10.1
+```
+
+The upgrade takes a pre-upgrade backup by default. After it finishes, verify that you can sign in and open existing records and uploads. If you need to roll back, follow the [Installation Guide](docs/docs/installation.md) to restore the pre-upgrade backup rather than passing an older tag. A restore replaces data for every company, including changes made since the backup.
+
+### Reset a locked-out administrator's password
+
+If no other administrator can help, run this from the server with sudo. Replace the example address with the account's current login email, including if you changed it after installation.
+
+```bash
+cd /opt/openestate-src/deploy/native
+sudo ./reset-admin-password.sh --email admin@example.com
+```
+
+The script prints a generated password once and signs the account out on all devices. Store it securely and change it after signing in. Two-factor authentication stays enabled. Only if the account owner has lost both the authenticator and the recovery codes, use the following command **instead**, then re-enable 2FA after signing in:
+
+```bash
+sudo ./reset-admin-password.sh --email admin@example.com --clear-2fa
+```
+
+These are staff account recovery commands, not a database reset. Use the in-app recovery actions for customer or broker accounts. Do not reinstall or purge the app to recover a login.
+
+### Export company records for migration
+
+Company administrators can open **Admin → Export Company Data** to download a CSV ZIP.
+The included field guide and manifest explain how to match rows by ID, read dates and amounts,
+and see which datasets were exported. Downloads are recorded in the audit log. Store exports
+securely; they contain customer and financial information.
+
+The ZIP includes document metadata, not uploaded files, credentials, or a restorable database.
+Use [Backup & Restore](docs/docs/installation.md) for whole-server recovery. The first CSV export
+supports up to 32 MiB of CSV content and fails without returning a partial file if it exceeds this limit.
+
+### Control who can see full customer phone numbers
+
+Open **Admin → Users → Edit User → Customer phone numbers**. **Allow full numbers**
+lets that staff member reveal or call a number in a lead list and see full numbers in
+record details. **Mask numbers** shows only the last four digits, including in standard
+company and lead CSV exports, without changing the stored records. The change takes
+effect on the staff member’s next request. Numbers already viewed or downloaded
+cannot be recalled.
+
+List previews stay masked for everyone. Company administrators can see full numbers by
+default; other staff need an explicit grant. Record and export permissions still apply.
+This does not modify the customer portal, attachments, or free-text notes.
+
+To collect a second number, open **Admin → Custom Fields → Applicant → Add Field**.
+Select **Phone number**, enter a label such as `Second phone` and a key such as
+`second_phone`, and leave **Required** unchecked if not everyone has one. Sales staff
+can fill it in when creating an inquiry. Staff with applicant-edit access can also
+add or update it on an existing applicant's 360° page. The field follows the same
+phone visibility permission in record views and exports. Clearly named legacy phone
+fields are masked too, without changing their saved values or their field types.
 
 ### Local development (dev servers, not a production install)
 
@@ -223,14 +225,14 @@ deploy/native/  Native install: install-native.sh, systemd unit, nginx
 docs/           Docusaurus site: install, admin, API, plugin dev
 ```
 
-See [CLAUDE.md](CLAUDE.md) for the full set of architectural and security
+See [the project constitution](CONTRIBUTING.md#project-constitution) for the full set of architectural and security
 rules this project is built against — multi-tenancy, the ledger model,
 India-specific compliance handling, and the plugin boundary.
 
 ## Roadmap
 
 All phases below shipped as of v0.1.0; the project has followed semantic
-versioning (v0.1.0 → v0.8.5 and counting) since — manager-hierarchy lead
+versioning since — manager-hierarchy lead
 ownership, the Docker-to-native install migration, plotted/farmhouse
 inventory, the lead-stage pipeline, an expanded pre-sales reporting suite,
 and v0.5.0's 2FA security fix all shipped after v0.1.0. See

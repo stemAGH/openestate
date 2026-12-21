@@ -24,6 +24,8 @@ export const updateUserSchema = z
 
 export type UpdateUserDto = z.infer<typeof updateUserSchema>;
 
+export const contactPhoneAccessSchema = z.object({ revealContactPhones: z.boolean() }).strict();
+
 export const deactivateUserSchema = z
   .object({
     reason: z.string().max(500).optional(),

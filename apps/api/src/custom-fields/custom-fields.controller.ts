@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -11,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
+import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
 import {
   createCustomFieldSchema,
@@ -20,9 +22,14 @@ import {
   PERMISSIONS,
 } from '@openestate/shared';
 import type { CustomFieldEntity, JwtPayload } from '@openestate/shared';
-import { RequirePermissions } from '../auth/guards/permissions.guard';
+import { RequireAnyPermission, RequirePermissions } from '../auth/guards/permissions.guard';
 import { CustomFieldsService } from './custom-fields.service';
 
+const PRESALES_FORM_PERMISSIONS = {
+  APPLICANT: [PERMISSIONS.PRESALES_APPLICANT_READ, PERMISSIONS.PRESALES_APPLICANT_CREATE, PERMISSIONS.PRESALES_APPLICANT_UPDATE],
+  INQUIRY: [PERMISSIONS.PRESALES_INQUIRY_READ, PERMISSIONS.PRESALES_INQUIRY_CREATE, PERMISSIONS.PRESALES_INQUIRY_UPDATE],
+};
+class PresalesFieldQueryDto extends createZodDto(z.object({ entityType: z.enum(['APPLICANT', 'INQUIRY']) }).strict()) {}
 class CreateCustomFieldDto extends createZodDto(createCustomFieldSchema) {}
 class UpdateCustomFieldDto extends createZodDto(updateCustomFieldSchema) {}
 class PurgeCustomFieldDto extends createZodDto(purgeCustomFieldSchema) {}
@@ -47,6 +54,18 @@ export class CustomFieldsController {
       user.companyId,
       entityType as CustomFieldEntity,
     );
+  }
+
+  @Get('presales-form')
+  @RequireAnyPermission(...PRESALES_FORM_PERMISSIONS.APPLICANT, ...PRESALES_FORM_PERMISSIONS.INQUIRY)
+  @ApiOperation({ summary: 'List active form definitions for an applicant or inquiry the staff role can work with' })
+  presalesForm(@Query() query: PresalesFieldQueryDto, @Req() req: Request) {
+    const user = req.user as JwtPayload;
+    const allowed = PRESALES_FORM_PERMISSIONS[query.entityType];
+    if (!allowed.some((permission) => user.permissions.includes(permission))) {
+      throw new ForbiddenException('Insufficient permissions for this type of record');
+    }
+    return this.customFieldsService.findFormDefinitions(user.companyId, query.entityType);
   }
 
   @Get(':id')

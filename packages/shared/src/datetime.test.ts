@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatDate, formatDateTime, istDayBounds, followUpDueLabel } from './datetime';
+import { istDateInput, formatDate, formatDateTime, istDayBounds, followUpDueLabel } from './datetime';
 
 // IST midnight is 18:30 UTC the evening before. These tests use explicit UTC
 // instants, so they hold whatever time zone the test process runs in.
@@ -66,4 +66,10 @@ describe('followUpDueLabel (IST calendar days)', () => {
     expect(followUpDueLabel('2026-11-11T05:00:00Z', now)).toEqual({ label: 'Tomorrow', overdue: false });
     expect(followUpDueLabel('2026-11-14T05:00:00Z', now)).toEqual({ label: 'In 4 days', overdue: false });
   });
+});
+
+it('uses the IST calendar day in date inputs, including at year rollover', () => {
+  expect(istDateInput('2026-12-31T18:29:59.999Z')).toBe('2026-12-31');
+  expect(istDateInput('2026-12-31T18:30:00Z')).toBe('2027-01-01');
+  expect(istDateInput('2028-02-28T18:30:00Z')).toBe('2028-02-29');
 });

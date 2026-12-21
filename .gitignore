@@ -29,7 +29,7 @@ apps/e2e/.fixture-state.json
 # `vercel dev` creates; can hold a project id/org id and, in some CLI
 # versions, cached env values. Never present today, but this repo has
 # already been burned once by a real credential landing in a tracked file
-# (see CLAUDE.md's "no credential VALUES in any committed file" rule) —
+# (see the security rules in CONTRIBUTING.md) —
 # cheap insurance against the same mistake showing up here.
 .vercel/
 
@@ -39,5 +39,6 @@ apps/e2e/.fixture-state.json
 # are unaffected; this pattern only matches the local-override filename.
 .claude/settings.local.json
 
-# Local-only instruction file that imports the private internal repo; see that repo's README
+# Personal instructions at the repository root. Keep .claude/CLAUDE.md shared.
+/CLAUDE.md
 CLAUDE.local.md

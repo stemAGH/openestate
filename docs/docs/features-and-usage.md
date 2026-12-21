@@ -82,14 +82,17 @@ This is OpenEstate's core differentiator. Once a lead converts:
   — not where the buyer lives, per Indian tax law).
 - **TDS tracking** (Section 194-IA) on payments above threshold, with a
   certificate-received flag and report.
-- **Interest on delayed payments** (simple or compound) is calculated by
-  the system, but it can't yet be switched on for a booking from the app,
-  so in practice no interest is charged today. See the known gaps below;
-  a fix is planned for v0.9.
-- **Transfers** (re-selling a booking to a new buyer, or swapping units)
-  and **cancellations/surrenders** with configurable deduction rules and a
-  refund workflow — every rupee is traceable through an append-only
-  ledger that always reconciles.
+- **Interest on delayed payments**. With `postsales.interest.manage`, choose an
+  active simple-interest rule or **No delay interest** at the wizard's confirmation
+  step. If your role cannot set interest, ask Accounts to review the booking.
+  On the installment schedule, **Delay interest** lets authorized staff attach,
+  change or remove a rule. **Accrue interest now** requires the manage or waive
+  permission. Check the effective date and the ledger before changing a rule.
+- **Cancellations**. In Applicant 360, find the booking and open **Installment
+  schedule**. With cancellation permission, you can confirm **Cancel Booking**
+  for a booked or allotted unit. Registered bookings cannot be cancelled.
+  Transfers, refunds and interest waivers require the API. A transfer takes
+  effect immediately. Review the new booking and create its payment plan.
 - **Documents**: allotment letters, demand letters, payment receipts, and
   account statements — auto-generated PDFs, using your own letterhead and
   templates.
@@ -229,9 +232,6 @@ limitation of the current build, not a bug you'll hit by accident:
   an UPDATE row shows the new values only, not the old ones; changing a
   role's permissions, and a few other bulk changes, write no row; and the
   log is protected by the application, not the database.
-- **Delayed-payment interest can't be switched on.** Interest rules can be
-  set up under Masters, but there is no way in the app to attach one to a
-  booking, so no interest is ever charged. A fix is planned for v0.9.
 - **`Project.isActive` has no enforced effect anywhere.** It's shown as
   a read-only column and set at creation, but nothing — not
   available-unit lookups, not reports, not the portal — reads it.

@@ -11,7 +11,13 @@
 # TLS is intentionally not configured here — put a real TLS-terminating
 # proxy (or run `certbot --nginx` against this same server block) in
 # front for production use; see docs/docs/installation.md.
+# BEGIN OpenEstate access format
+# Included at http scope. Never include the request line, arguments or Referer.
+log_format openestate_native_path '$remote_addr [$time_local] "$request_method $uri $server_protocol" '
+                                  '$status $body_bytes_sent';
+# END OpenEstate access format
 server {
+    access_log /var/log/nginx/access.log openestate_native_path;
     listen 80;
     listen [::]:80;
     server_name __SERVER_NAME__;
