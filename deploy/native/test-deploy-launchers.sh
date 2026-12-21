@@ -2,8 +2,8 @@
 # Tests run_api_deploy() and verify_launchers() (deploy/native/lib.sh), which
 # build_release() uses around `pnpm deploy`: the deploy command's exit status is
 # never masked, the deployed .bin/prisma and .bin/tsx launchers must exist, be
-# executable and run, and only then is pnpm's known transient warning for the
-# real release's .bin/prisma hidden. Uses a fake deploy command and fake
+# executable, resolve inside the release and run. All real launcher warnings
+# must stay visible. Uses a fake deploy command and fake
 # launchers in a throwaway directory; needs only bash and coreutils.
 #
 #   bash deploy/native/test-deploy-launchers.sh
@@ -87,20 +87,20 @@ rcN "D: non-executable prisma: fails"; has "D: says not executable" "not executa
 reset; launcher tsx 3; run 0 "Progress: done"
 rcN "E: tsx --version exits 3: fails"; has "E: says it did not run" "did not run"
 
-# F. The known real-release prisma warning is hidden only once the launchers pass.
+# F. Even a working launcher must not hide a warning from the real tree.
 reset; run 0 "$REAL_WARN" "Progress: done"
-rc0 "F: known warning, good launchers: succeeds"; hasnt "F: known warning hidden" "Failed to create bin"
-has "F: explains the hidden warning" "transient launcher warning"; has "F: verified" "$VERIFIED"
+rc0 "F: known warning, good launchers: succeeds"; has "F: known warning visible" "Failed to create bin"
+hasnt "F: no warning filtered" "transient launcher warning"; has "F: verified" "$VERIFIED"
 reset; rm "$BIN/prisma"; run 0 "$REAL_WARN"
 rcN "F: known warning, prisma really missing: fails"; has "F: warning kept when the check fails" "Failed to create bin at ${BIN}/prisma"
 
-# M. Only the complete warning is hidden, in pnpm's own formatting.
+# M. Preserve warnings in all pnpm output formats.
 MSG="Failed to create bin at ${BIN}/prisma. ENOENT: no such file or directory, chmod '${BIN}/prisma'"
 TS=$'\xe2\x80\x89'   # U+2009 thin space: pnpm prints " <ts>WARN<ts> " (CI run 41596801322)
 reset; run 0 " ${TS}WARN${TS} ${MSG}"
-hasnt "M: pnpm's real prefix (thin spaces) hidden" "Failed to create bin"; has "M: real prefix counted" "transient launcher warning"
+has "M: pnpm's real prefix (thin spaces) visible" "Failed to create bin"; hasnt "M: no hidden warnings" "transient launcher warning"
 reset; run 0 $'\e[33m'" ${TS}WARN${TS}"$'\e[39m'" ${MSG}"$'\r'
-hasnt "M: coloured prefix and trailing CR hidden" "Failed to create bin"
+has "M: coloured prefix and trailing CR visible" "Failed to create bin"
 reset; run 0 "${REAL_WARN} (retrying)"
 has "M: extra text appended stays visible" "(retrying)"; hasnt "M: appended text not counted" "transient launcher warning"
 reset; run 0 "${REAL_WARN}'"
@@ -130,7 +130,7 @@ has "H: a different error for the real prisma shown" "EACCES"
 reset; run 0 " WARN  7 deprecated subdependencies found: glob@7.2.3" " ERR_PNPM_SOMETHING  it went wrong"
 has "I: other warning shown" "7 deprecated subdependencies"; has "I: pnpm error text shown" "ERR_PNPM_SOMETHING"
 
-# J. A failing deploy fails, even when its only warning is the allowed one.
+# J. A failing deploy fails, even when both launchers work.
 reset; run 1 "$REAL_WARN"
 rcN "J: deploy exits 1: fails"; has "J: output kept on failure" "Failed to create bin at ${BIN}/prisma"; hasnt "J: no verified message" "$VERIFIED"
 
@@ -143,6 +143,20 @@ reset; rm "$BIN/tsx"; run 0 "$REAL_WARN" "Progress: done"
 rcN "L: failed check returns non-zero"; hasnt "L: no verified message" "$VERIFIED"
 LEFT="$(find "$TMP/work" -mindepth 1 | wc -l)"
 [ "$LEFT" -eq 0 ] && ok "L: no temporary files left behind" || bad "L: ${LEFT} temporary file(s) left in TMPDIR"
+
+# N. Native deploy uses relative symlinks into the production tree.
+reset
+mkdir -p "$API/node_modules/tsx/dist"
+mv "$BIN/tsx" "$API/node_modules/tsx/dist/cli.mjs"
+ln -s ../tsx/dist/cli.mjs "$BIN/tsx"
+run 0
+rc0 "N: working symlink inside the release"
+mv "$API/node_modules/tsx/dist/cli.mjs" "$TMP/outside"
+run 0
+rcN "N: dangling symlink fails"
+ln -sfn "$TMP/outside" "$BIN/tsx"
+run 0
+rcN "N: external executable fails"; has "N: explains escaped target" "outside the release"
 
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
