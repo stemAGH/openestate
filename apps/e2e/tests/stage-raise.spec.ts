@@ -14,6 +14,9 @@ import { DATABASE_URL_SYSTEM } from '../playwright.config';
 // booking + plan directly via Prisma, mirroring project-edit.spec.ts's
 // own inline-fixture pattern.
 
+// A UTC-midnight due date must retain its calendar day west of UTC.
+test.use({ timezoneId: 'America/Los_Angeles' });
+
 test('an unraised STAGE_LINKED installment shows "not yet due" in the schedule, then a real due date after raising', async ({ page }) => {
   const fixture = readFixture('mastersCrud');
   const prisma = createSystemPrismaClient(DATABASE_URL_SYSTEM);
@@ -71,14 +74,18 @@ test('an unraised STAGE_LINKED installment shows "not yet due" in the schedule, 
     await page.goto(`/postsales/bookings/${bookingId}/installments`);
     await expect(page.getByText('Superstructure')).toBeVisible();
     await expect(page.getByText(/Not yet due/i)).toBeVisible();
-    await expect(page.getByText('1/1/1970')).not.toBeVisible();
+    await expect(page.getByRole('cell', { name: '01-01-2027', exact: true })).toBeVisible();
+    await expect(page.getByText('01-01-1970')).not.toBeVisible();
     await expect(page.getByText('1/1/70')).not.toBeVisible();
 
     // Raise UI: mark the stage complete from the project's Construction
     // Stages panel.
+    await page.clock.setFixedTime(new Date('2027-05-30T18:30:00Z'));
     await page.goto(`/inventory/projects/${fixture.projectId}`);
     await expect(page.getByText(/Superstructure.*1 booking/)).toBeVisible();
     await page.getByRole('button', { name: 'Mark stage complete' }).click();
+    await expect(page.getByLabel('Stage completed on')).toHaveValue('2027-05-31');
+    await page.clock.setFixedTime(new Date());
     await page.getByLabel('Stage completed on').fill('2027-06-01');
 
     const [raiseResponse] = await Promise.all([
@@ -89,11 +96,9 @@ test('an unraised STAGE_LINKED installment shows "not yet due" in the schedule, 
     await expect(page.getByText('1 installment raised')).toBeVisible();
     await expect(page.getByText('No unraised construction stages in this project.')).toBeVisible();
 
-    // Schedule view again: now shows the real, raised due date
-    // (en-IN locale formats as D/M/YYYY: stageCompletedOn 2027-06-01 +
-    // graceDaysAfterRaise 15 = 2027-06-16 -> "16/6/2027").
+    // Completion on 1 June plus 15 grace days gives 16 June in IST.
     await page.goto(`/postsales/bookings/${bookingId}/installments`);
-    await expect(page.getByText('16/6/2027')).toBeVisible();
+    await expect(page.getByRole('cell', { name: '16-06-2027', exact: true })).toBeVisible();
     await expect(page.getByText(/Not yet due/i)).not.toBeVisible();
   } finally {
     await prisma.$disconnect();

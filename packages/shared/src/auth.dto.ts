@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+export const changeLoginEmailSchema = z.object({
+  email: z.string().trim().email().max(255),
+  currentPassword: z.string().min(1).max(128),
+  code: z.string().regex(/^\d{6}$/).optional(),
+}).strict();
+export type ChangeLoginEmailDto = z.infer<typeof changeLoginEmailSchema>;
+
 export const loginSchema = z
   .object({
     email: z.string().email().max(255),
@@ -102,6 +109,10 @@ export interface JwtPayload {
   email: string | null;
   roleSlug: string;
   permissions: string[];
+  /** Populated from the staff account on every authenticated server request. */
+  canRevealContactPhones?: boolean;
+  /** Server-resolved keys for masked custom fields, including archived definitions. */
+  contactPhoneCustomFieldKeys?: string[];
   // Staff-only — portal users are always created via invite-consume,
   // which sets a real password immediately, so this never applies to a
   // portal session and is omitted there entirely (same "portal-only /

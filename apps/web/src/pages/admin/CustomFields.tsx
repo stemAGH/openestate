@@ -364,7 +364,7 @@ export default function CustomFieldsPage() {
                 className="mt-1 input"
               >
                 {CUSTOM_FIELD_TYPES.map((t) => (
-                  <option key={t} value={t}>{t}</option>
+                  <option key={t} value={t}>{t === 'PHONE' ? 'Phone number' : t}</option>
                 ))}
               </select>
             </div>
@@ -397,6 +397,9 @@ export default function CustomFieldsPage() {
             </p>
           </div>
 
+          {formData.fieldType === 'PHONE' && (
+            <p className="text-sm text-slate-600">Phone numbers keep their leading zeros and country code. Staff need permission to see the full number.</p>
+          )}
           {['SELECT', 'MULTI_SELECT'].includes(formData.fieldType) && (
             <div>
               <label className="block text-sm font-medium text-slate-700">

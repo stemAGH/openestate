@@ -4,15 +4,13 @@ Cross-phase follow-ups that were consciously deferred, with the phase where
 they're expected to land. Each entry should say *what*, *why deferred*, and
 *what unblocks it*.
 
-## v0.10.1, first item: a role permission to see full phone numbers in lists
+## Customer phone visibility: candidate
 
-Role permission to see full phone numbers in list views (e.g. `presales.contact.view-full`).
-Default: granted to no role, so upgrades change nothing; admins grant it per role. With it,
-list endpoints and screens return and show full numbers. Without it, masked as today. Logs
-stay masked always; exports and detail pages unchanged. Update CLAUDE.md's masking rule to
-name the exception. Needs: per-caller masking in each list service, seed-baseline handling
-(granted to none), supertest per list endpoint with and without the permission, Playwright
-for both, and mutation checks. Starts with a Phase 0 plan after v0.10.0 is tagged.
+The per-user implementation supersedes the earlier proposal for a role permission
+that would expose full numbers directly in lists. Lists remain masked; eligible
+users can reveal a number on demand. Customer record details and supported CSV
+exports enforce the per-user policy. Phone number custom fields follow the same
+policy. See the draft [next release notes](releases/next-release-notes.md).
 
 ## v0.10.1: found in the v0.10.0 functional sweep (2026-11-12), owner's ruling pending or planned
 
@@ -34,32 +32,21 @@ Each has a written plan (root cause, options, tests, frozen code touched); none 
   read leads); an "assignable users" endpoint.
 - **No screens yet** for allot, register, transfer, refunds, interest waivers, or a bookings
   list.
-- **UTC "today"** in four more places: the cheque queue's event date, Receipt Entry's date,
-  the commission pay date and a stage's completion date (with the wizard and interest-rule
-  items below).
 - Smaller: `seed:demo` is a stub; the wizard adds a second applicant with an existing phone
   without warning; the project-rollup CSV uses raw field names as headers; list endpoints
   other than those made strict in v0.10.0 still ignore unknown query parameters.
 
 ## v0.10.1: found in the v0.10.0 upgrade rehearsal (2026-11-09)
 
-- **nginx logs full request lines: apply a path-only log format automatically.** The API's
-  own log masks phone numbers (URL, query, Referer), and the apps send no Referer, but
-  nginx's default `combined` format still logs the full request line, query string
-  included (`GET /api/v1/inquiries?…&search=<phone>`). `install-native.sh` writes the
-  nginx site only at first install; `upgrade-native.sh` never touches it, so existing
-  installs keep the default. v0.10.0's release notes give operators a `log_format` to
-  apply by hand. For v0.10.1: ship the format in the site template (path without query
-  string, no referer) and have the upgrade add it to existing installs safely (a
-  `conf.d` file plus the `access_log` line, `nginx -t` before reload, and the original
-  kept if the test fails).
+- **nginx access log privacy** is implemented for native stock sites. See the
+  [upgrade instructions](docs/installation.md#nginx-access-log-privacy) for
+  older upgrade scripts and custom sites.
 - **The wizard's default booking date and an interest rule's "from" date use the
   server's or the UTC day**, a day behind IST between 00:00 and 05:30 IST (seen at 00:2x
   IST: the wizard defaulted to the previous day, and a rule attached then showed "from"
   the previous day). Move both to the IST day (`istDayBounds` / `formatDate`).
-- **Old date formats on the wizard's Confirm step (`2026-11-08`) and the installment
-  schedule (`8/11/2026`).** Both screens were frozen by PR #86; move them to the shared
-  DD-MM-YYYY formatter (the schedule is planned for the accounts UI PR).
+- **The booking wizard still shows YYYY-MM-DD on Confirm.** Use the shared
+  DD-MM-YYYY formatter there. Installment due dates now use the IST formatter.
 - **The wizard offers payment-plan templates with no milestones** (on the test bed, 3 of
   5), and booking with one is refused ("Template has no milestones"). Hide or disable
   templates without milestones. After that refusal the message also stays on screen when a

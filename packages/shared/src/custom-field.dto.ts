@@ -7,6 +7,7 @@ export const CUSTOM_FIELD_TYPES = [
   'BOOLEAN',
   'SELECT',
   'MULTI_SELECT',
+  'PHONE',
 ] as const;
 
 export type CustomFieldType = (typeof CUSTOM_FIELD_TYPES)[number];
@@ -108,6 +109,11 @@ function schemaForType(def: CustomFieldDefinitionLike): z.ZodTypeAny {
       // .min(1) so an empty string cannot satisfy a REQUIRED text field —
       // without it, a blank input silently passes a required check.
       return z.string().min(1).max(1000);
+    case 'PHONE':
+      return z.string().trim().max(40).refine((value) => {
+        const digits = value.replace(/\D/g, '');
+        return /^\+?[0-9][0-9 ().-]*$/.test(value) && digits.length >= 7 && digits.length <= 15;
+      }, 'Enter a phone number with 7 to 15 digits, optionally including a country code');
     case 'NUMBER':
       return z.number().finite();
     case 'DATE':

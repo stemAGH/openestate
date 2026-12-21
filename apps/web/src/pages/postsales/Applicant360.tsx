@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatDate, formatInr, forcePasswordResetResponseSchema, NO_PORTAL_ACCOUNT_ERROR, PERMISSIONS } from '@openestate/shared';
+import { formatDate, formatInr, forcePasswordResetResponseSchema, NO_PORTAL_ACCOUNT_ERROR, isContactPhoneField, PERMISSIONS } from '@openestate/shared';
 import { api, downloadFile, type ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import RevealedResetLink, { ResetLinkSupersedeNote } from '../../components/RevealedResetLink';
+import CustomFieldInputs, { buildCustomFieldPayload, CustomFieldDisplay, useCustomFieldDefinitions } from '../../components/CustomFieldInputs';
 import PortalTwoFactorReset from '../../components/PortalTwoFactorReset';
 
 interface Applicant {
   id: string;
   name: string;
   primaryPhone: string;
+  customFields?: Record<string, unknown>;
   email: string | null;
   city: string | null;
 }
@@ -103,6 +105,11 @@ interface LetterTemplate {
 export default function Applicant360() {
   const { applicantId } = useParams<{ applicantId: string }>();
   const { hasPermission } = useAuth();
+  const { definitions: applicantFields } = useCustomFieldDefinitions('APPLICANT');
+  const phoneFields = applicantFields.filter(isContactPhoneField);
+  const [phoneEdit, setPhoneEdit] = useState<Record<string, unknown> | null>(null);
+  const [phoneEditError, setPhoneEditError] = useState('');
+  const [savingPhones, setSavingPhones] = useState(false);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery<ThreeSixty>({
@@ -224,6 +231,29 @@ export default function Applicant360() {
     }
   }
 
+  const savePhoneFields = async () => {
+    const customFields = buildCustomFieldPayload(phoneFields, phoneEdit ?? {});
+    if (!applicantId) return;
+    if (!customFields) {
+      setPhoneEditError('Enter a phone number to save. Blank fields leave existing numbers unchanged.');
+      return;
+    }
+    setPhoneEditError('');
+    setSavingPhones(true);
+    try {
+      await api(`/applicants/${applicantId}`, { method: 'PATCH', body: JSON.stringify({ customFields }) });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['applicant-360', applicantId] }),
+        qc.invalidateQueries({ queryKey: ['inquiry'] }),
+      ]);
+      setPhoneEdit(null);
+    } catch (error) {
+      setPhoneEditError((error as Error).message);
+    } finally {
+      setSavingPhones(false);
+    }
+  };
+
   if (isLoading || !data) {
     return <div className="text-sm text-slate-500">Loading…</div>;
   }
@@ -238,6 +268,30 @@ export default function Applicant360() {
         {applicant.email && <span>{applicant.email}</span>}
         {applicant.city && <span>{applicant.city}</span>}
       </div>
+
+      <CustomFieldDisplay definitions={applicantFields} values={applicant.customFields} />
+      {phoneFields.length > 0 && hasPermission(PERMISSIONS.PRESALES_APPLICANT_UPDATE) && (
+        <section className="mt-3">
+          {phoneEdit ? (
+            <>
+              <CustomFieldInputs
+                definitions={phoneFields}
+                values={{ ...applicant.customFields, ...phoneEdit }}
+                onChange={(key, value) => setPhoneEdit((current) => ({ ...current, [key]: value }))}
+              />
+              <div className="mt-2 flex gap-2">
+                <button type="button" className="btn btn-primary" disabled={savingPhones || Object.keys(phoneEdit).length === 0}
+                  onClick={savePhoneFields}>Save phone fields</button>
+                <button type="button" className="btn btn-secondary" disabled={savingPhones}
+                  onClick={() => { setPhoneEdit(null); setPhoneEditError(''); }}>Cancel</button>
+              </div>
+              {phoneEditError && <p role="alert" className="mt-2 text-sm text-red-600">{phoneEditError}</p>}
+            </>
+          ) : (
+            <button type="button" className="btn btn-secondary" onClick={() => setPhoneEdit({})}>Edit custom phone numbers</button>
+          )}
+        </section>
+      )}
 
       {hasPermission(PERMISSIONS.ADMIN_PORTAL_INVITE_SEND) && (
         <div className="mt-3">

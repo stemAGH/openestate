@@ -15,6 +15,7 @@ import { Request, Response } from 'express';
 import { createZodDto } from 'nestjs-zod';
 import {
   loginSchema,
+  changeLoginEmailSchema,
   totpVerifySchema,
   changePasswordSchema,
   forceChangePasswordSchema,
@@ -29,6 +30,7 @@ import { RequirePermissions } from './guards/permissions.guard';
 import { TWO_FACTOR_PENDING_PERMISSION } from './guards/two-factor-pending.guard';
 import { TotpVerifyThrottlerGuard } from './guards/totp-verify-throttler.guard';
 
+class ChangeLoginEmailDto extends createZodDto(changeLoginEmailSchema) {}
 class LoginDto extends createZodDto(loginSchema) {}
 class TotpVerifyDto extends createZodDto(totpVerifySchema) {}
 class ChangePasswordDto extends createZodDto(changePasswordSchema) {}
@@ -212,6 +214,16 @@ export class AuthController {
   ) {
     const user = req.user as JwtPayload;
     await this.authService.logoutAll(user.sub);
+    clearAuthCookies(res);
+  }
+
+  @Post('change-login-email')
+  @UseGuards(PasswordChangeThrottlerGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Change your private installation administrator login and end all sessions' })
+  async changeLoginEmail(@Body() dto: ChangeLoginEmailDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const user = req.user as JwtPayload;
+    await this.authService.changeLoginEmail(user.sub, user.companyId, dto);
     clearAuthCookies(res);
   }
 

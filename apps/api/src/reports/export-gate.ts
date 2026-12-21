@@ -35,5 +35,16 @@ export async function auditExport(
 
 /** The on-screen (JSON) variant of a report is a list view: mask the phone column. */
 export function maskColumn(rows: unknown[][], index: number): unknown[][] {
-  return rows.map((r) => r.map((v, i) => (i === index && typeof v === 'string' ? maskPhone(v) : v)));
+  return rows.map((row) => maskRowColumn(row, index));
+}
+
+export function maskRowColumn(row: unknown[], index: number): unknown[] {
+  return row.map((v, i) => (i === index && typeof v === 'string' ? maskPhone(v) : v));
+}
+
+export async function* maskStreamColumns(rows: AsyncIterable<unknown[]>, indices: number[]) {
+  const columns = new Set(indices);
+  for await (const row of rows) {
+    yield row.map((value, i) => columns.has(i) && typeof value === 'string' ? maskPhone(value) : value);
+  }
 }

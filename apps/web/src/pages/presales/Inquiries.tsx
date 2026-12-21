@@ -14,6 +14,7 @@ import CustomFieldInputs, {
 import { ContactActions, FollowUpDue, InquiryStatusBadge, PageHeader, TemperatureBadge } from '../../ui';
 
 interface Inquiry {
+  canRevealContactPhones?: boolean;
   id: string;
   status: string;
   sourceId: string | null;
@@ -323,7 +324,7 @@ export default function InquiriesPage() {
     { key: 'status', header: 'Status', render: (i) => <InquiryStatusBadge status={i.status} /> },
     { key: 'next', header: 'Next follow-up', render: (i) => <FollowUpDue at={i.nextFollowupAt} /> },
     { key: 'owner', header: 'Owner', render: (i) => i.assignedTo?.name ?? '—' },
-    { key: 'contact', header: 'Contact', render: (i) => <ContactActions name={i.applicant.name} inquiryId={i.id} /> },
+    { key: 'contact', header: 'Contact', render: (i) => <ContactActions name={i.applicant.name} inquiryId={i.id} canReveal={i.canRevealContactPhones === true} /> },
   ];
 
   const total = data?.meta?.total;

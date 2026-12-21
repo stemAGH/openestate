@@ -278,9 +278,11 @@ export class TokenService {
    * password change must not sign the user out of the tab that made it). If it
    * doesn't resolve to a token, every family is revoked.
    */
-  async endSessions(userId: string, exceptRawToken?: string): Promise<number> {
+  async endSessions(userId: string, exceptRawToken?: string, change?: (tx: Tx) => Promise<void>): Promise<number> {
     const exceptHash = exceptRawToken ? this.hashToken(exceptRawToken) : undefined;
     return this.withUserLock(userId, async (tx) => {
+      // Commit login identity changes and session revocation under the same lock.
+      if (change) await change(tx);
       const [row] = await tx.$queryRaw<Array<{ authz_version: number }>>`
         UPDATE users SET authz_version = authz_version + 1
         WHERE id = ${userId}::uuid

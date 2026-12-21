@@ -15,6 +15,11 @@ const pad = (n: number) => String(n).padStart(2, '0');
 /** The same instant, shifted so its UTC fields read as IST wall-clock time. */
 const ist = (d: DateInput) => new Date(toMs(d) + IST_OFFSET_MS);
 
+/** IST calendar date for HTML date inputs and date-only requests (YYYY-MM-DD). */
+export function istDateInput(d: DateInput): string {
+  return ist(d).toISOString().slice(0, 10);
+}
+
 /** "08-11-2026" (IST calendar date). */
 export function formatDate(d: DateInput): string {
   const x = ist(d);

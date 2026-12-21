@@ -6,11 +6,13 @@ import { api } from '../lib/api';
 import { PERMISSIONS } from '@openestate/shared';
 import { ChevronRight, Menu } from 'lucide-react';
 import { IconButton } from '../ui';
+import DigitalClock from './DigitalClock';
 
 interface NavLeaf {
   label: string;
   to: string;
   perm?: string;
+  additionalPerm?: string;
 }
 
 interface NavSection {
@@ -72,6 +74,7 @@ const SECTIONS: NavSection[] = [
       { label: 'Letter Templates', to: '/admin/letter-templates', perm: PERMISSIONS.ADMIN_MASTER_READ },
       { label: 'Lead Stages', to: '/admin/lead-stages', perm: PERMISSIONS.ADMIN_MASTER_READ },
       { label: 'Company Config', to: '/admin/config', perm: PERMISSIONS.ADMIN_CONFIG_READ },
+      { label: 'Export Company Data', to: '/admin/data-export', perm: PERMISSIONS.ADMIN_COMPANY_EXPORT, additionalPerm: PERMISSIONS.ADMIN_TEAM_SCOPE_ALL },
       { label: 'Audit Log', to: '/admin/audit', perm: PERMISSIONS.ADMIN_AUDIT_READ },
       { label: 'Plugins', to: '/admin/plugins', perm: PERMISSIONS.ADMIN_PLUGIN_READ },
       { label: 'Webhooks', to: '/admin/webhooks', perm: PERMISSIONS.ADMIN_WEBHOOK_READ },
@@ -188,7 +191,7 @@ export default function AppShell() {
     });
   }, []);
 
-  const visibleItems = (items: NavLeaf[]) => items.filter((i) => !i.perm || hasPermission(i.perm));
+  const visibleItems = (items: NavLeaf[]) => items.filter((i) => (!i.perm || hasPermission(i.perm)) && (!i.additionalPerm || hasPermission(i.additionalPerm)));
 
   /**
    * Open when: the user has explicitly toggled it (their choice always
@@ -315,7 +318,8 @@ export default function AppShell() {
             icon={<Menu aria-hidden="true" className="h-5 w-5" />}
           />
           <div className="flex-1" />
-          <span className="text-sm text-slate-500 hidden sm:inline">{user?.email}</span>
+          <span className="hidden min-w-0 truncate text-sm text-slate-500 sm:inline">{user?.email}</span>
+          <DigitalClock />
         </header>
 
         <GstConfigBanner />

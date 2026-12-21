@@ -5,18 +5,49 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Nothing yet. Release notes (draft): [next-release-notes.md](docs/releases/next-release-notes.md).
+Release notes (draft): [next-release-notes.md](docs/releases/next-release-notes.md).
+
+### Added
+
+- Administrators can grant or deny full customer phone visibility per staff account,
+  without changing the records or exports that user can access. Lists remain masked
+  by default; permitted staff can reveal individual contact numbers.
+- The **Phone number** custom field type supports optional secondary numbers and
+  preserves leading zeros and country codes.
+
+### Changed
+
+- Customer phone numbers in record views and supported CSV exports now respect
+  each staff member's phone visibility setting. Clearly named legacy phone custom
+  fields are also masked without rewriting stored values.
+
+## [0.10.1] - 2026-12-15
+
+Release notes: [v0.10.1-release-notes.md](docs/releases/v0.10.1-release-notes.md).
+
+### Added
+
+- Company administrators can download company-scoped CSV records for migration
+  or offboarding from **Admin → Export Company Data**.
+- The staff header shows a live clock in the device's local time. Settings
+  shows the running staff app's version under **About OpenEstate**.
 
 ## [0.10.0] - date of the tag
 
 Atomic booking, the unit lock, a new look for the staff app, reworked sales screens,
-the IST day for due and overdue follow-ups, and phone masking. No migrations, no new
-environment variable, no role changes; the birthday-list and broker-report CSVs now
+the IST day for due and overdue follow-ups, and phone masking. No migrations or role changes.
+Private installations may opt in to administrator login email changes with
+`ADMIN_EMAIL_CHANGE_USER_ID`. Native host operators can use a separate,
+local backup and restore console. See the [installation guide](docs/docs/installation.md)
+for setup and data replacement warnings. As part of this release, the birthday-list and broker-report CSVs now
 also need `presales.report.export`. Release notes:
 [v0.10.0-release-notes.md](docs/releases/v0.10.0-release-notes.md).
 
 ### Fixed
 
+- Receipt dates, cheque event dates, broker commission payment dates and stage
+  completion dates now default to the Indian calendar day, including between
+  midnight and 05:30 IST.
 - **A refused payment plan left a booking with no plan.** The wizard created
   the booking, then the plan in a second request, and collected installments
   against the price excluding GST while the server requires the GST-inclusive

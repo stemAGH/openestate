@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Backup and restore · OpenEstate</title>
+<link rel="stylesheet" href="/app.css">
+<main>
+  <header>OpenEstate <span>Host operator</span></header>
+  <h1>Backup and restore</h1>
+  <p>This console manages <strong>all companies</strong> on this server. The CRM goes offline during each operation.</p>
+  <section id="unlock">
+    <label for="code">Operator code from the server terminal</label>
+    <input id="code" type="password" autocomplete="off">
+    <button id="open">Unlock console</button>
+  </section>
+  <p id="status" role="status" aria-live="polite"></p>
+  <div id="controls" hidden>
+    <section>
+      <h2>Create a backup</h2>
+      <p>Save the database, uploads and encryption settings in a private folder on this host.</p>
+      <button id="backup">Back up now</button>
+    </section>
+    <section>
+      <h2>Restore a backup</h2>
+      <p>Only copies made by this console on this installation are supported. The server checks each copy before use.</p>
+      <label for="copies">Backup time (UTC)</label>
+      <select id="copies"></select>
+      <button id="review">Review restore</button>
+      <div id="confirm" hidden>
+        <p><strong>Replace the openestate database and uploaded files for every company.</strong> All changes since the selected backup will be lost. This includes users, passwords, bookings and payments. Encryption settings stay unchanged.</p>
+        <p>A new backup must pass verification before replacement begins.</p>
+        <label for="phrase">Type <strong id="expected"></strong> to continue</label>
+        <input id="phrase" autocomplete="off" spellcheck="false">
+        <button id="restore" disabled>Restore all companies</button>
+        <button id="cancel">Cancel</button>
+      </div>
+    </section>
+    <button id="close">Lock console</button>
+  </div>
+</main>
+<script src="/app.js"></script>
+</html>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { formatInr, computeBaseAmountPaise, toAreaScaled, PERMISSIONS, type AreaUnit } from '@openestate/shared';
+import { formatInr, formatDate, istDateInput, computeBaseAmountPaise, toAreaScaled, PERMISSIONS, type AreaUnit } from '@openestate/shared';
+import CustomFieldInputs, { buildCustomFieldPayload, useCustomFieldDefinitions } from '../../components/CustomFieldInputs';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import PlanInstallmentsEditor, { planMatchesTotal } from './PlanInstallmentsEditor';
@@ -156,7 +157,7 @@ function emptyDraft(): DraftData {
     step: 0,
     coApplicantIds: [],
     coApplicantNames: [],
-    bookingDate: new Date().toISOString().slice(0, 10),
+    bookingDate: istDateInput(new Date()),
     basePricePaise: '',
     planMode: 'template',
     customInstallments: [],
@@ -175,6 +176,8 @@ function ApplicantSearch({
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newPan, setNewPan] = useState('');
+  const [newCustomFields, setNewCustomFields] = useState<Record<string, unknown>>({});
+  const { definitions: applicantFields } = useCustomFieldDefinitions('APPLICANT');
   const [createError, setCreateError] = useState('');
 
   const { data, isFetching } = useQuery<{ data: ApplicantRow[] }>({
@@ -194,6 +197,7 @@ function ApplicantSearch({
           name: newName,
           primaryPhone: newPhone,
           alternatePhones: [],
+          customFields: buildCustomFieldPayload(applicantFields, newCustomFields),
           ...(newPan ? { pan: newPan } : {}),
         }),
       });
@@ -203,6 +207,7 @@ function ApplicantSearch({
       setNewName('');
       setNewPhone('');
       setNewPan('');
+      setNewCustomFields({});
     } catch (err) {
       setCreateError((err as Error).message);
     }
@@ -270,6 +275,8 @@ function ApplicantSearch({
             onChange={(e) => setNewPan(e.target.value.toUpperCase())}
             className="block w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
+          <CustomFieldInputs definitions={applicantFields} values={newCustomFields}
+            onChange={(key, value) => setNewCustomFields((before) => ({ ...before, [key]: value }))} />
           <div className="flex gap-2">
             <button
               type="button"
@@ -480,7 +487,7 @@ export default function BookingWizard() {
 
   const canProceedFromStep = [
     !!draft.primaryApplicantId,
-    !!draft.unitId && !!draft.basePricePaise && !!draft.gstRateId,
+    !!draft.unitId && !!draft.bookingDate && !!draft.basePricePaise && !!draft.gstRateId,
     true,
     !!quote &&
       (draft.planMode === 'template'
@@ -920,7 +927,7 @@ export default function BookingWizard() {
                   </div>
                 </>
               )}
-              <div className="flex justify-between"><dt className="text-slate-500">Booking date</dt><dd className="font-medium">{draft.bookingDate}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Booking date</dt><dd className="font-medium">{draft.bookingDate ? formatDate(draft.bookingDate) : '—'}</dd></div>
               <div className="flex justify-between">
                 <dt className="text-slate-500">Payment plan</dt>
                 <dd className="font-medium">
