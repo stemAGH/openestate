@@ -6,6 +6,7 @@ import CustomFieldInputs, { buildCustomFieldPayload, useCustomFieldDefinitions }
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import PlanInstallmentsEditor, { planMatchesTotal } from './PlanInstallmentsEditor';
+import PlanTemplateOptions, { usePlanTemplates } from './PlanTemplateOptions';
 
 interface ApplicantRow {
   id: string;
@@ -63,17 +64,6 @@ interface InventoryGroupRow {
 function unitLabel(u: UnitRow): string {
   if (u.floor) return `${u.floor.tower.name} / ${u.floor.name} / ${u.number}`;
   return u.inventoryGroup ? `${u.inventoryGroup.name} / ${u.number}` : u.number;
-}
-
-// The generic master-factory list endpoint returns plain PaymentPlanTemplate
-// rows with no relations included (it's shared across 15 master models with
-// no per-model include config), so milestones are deliberately not modeled
-// here — the wizard only needs the template's id/name to instantiate a plan
-// server-side via /bookings/:id/plan/from-template.
-interface PlanTemplateRow {
-  id: string;
-  name: string;
-  description: string | null;
 }
 
 interface BookingQuote {
@@ -386,10 +376,7 @@ export default function BookingWizard() {
     enabled: !!draft.projectId && !!draft.unitId,
   });
 
-  const { data: templates } = useQuery<{ data: PlanTemplateRow[] }>({
-    queryKey: ['plan-templates'],
-    queryFn: () => api('/masters/payment-plan-templates?limit=100'),
-  });
+  const { templates, selected, usable, isLoading: loadingTemplates } = usePlanTemplates(draft.paymentPlanTemplateId);
 
   const { data: brokers } = useQuery<{ data: BrokerRow[] }>({
     queryKey: ['brokers-all'],
@@ -491,7 +478,7 @@ export default function BookingWizard() {
     true,
     !!quote &&
       (draft.planMode === 'template'
-        ? !!draft.paymentPlanTemplateId
+        ? usable
         : planMatchesTotal(draft.customInstallments, totalPayablePaise)),
     true,
   ];
@@ -624,6 +611,9 @@ export default function BookingWizard() {
         ))}
       </ol>
 
+      {draft.step === STEPS.length - 1 && draft.planMode === 'template' && !loadingTemplates && !usable && (
+        <p role="alert">Go back to Payment Plan and choose a template with milestones or a custom schedule.</p>
+      )}
       {error && (
         <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
       )}
@@ -807,7 +797,7 @@ export default function BookingWizard() {
                 <input
                   type="radio"
                   checked={draft.planMode === 'template'}
-                  onChange={() => setDraft({ ...draft, planMode: 'template' })}
+                  onChange={() => { setError(''); setDraft({ ...draft, planMode: 'template' }); }}
                 />
                 From template
               </label>
@@ -815,7 +805,7 @@ export default function BookingWizard() {
                 <input
                   type="radio"
                   checked={draft.planMode === 'custom'}
-                  onChange={() => setDraft({ ...draft, planMode: 'custom' })}
+                  onChange={() => { setError(''); setDraft({ ...draft, planMode: 'custom' }); }}
                 />
                 Custom schedule
               </label>
@@ -824,15 +814,10 @@ export default function BookingWizard() {
             {draft.planMode === 'template' ? (
               <select
                 value={draft.paymentPlanTemplateId ?? ''}
-                onChange={(e) => setDraft({ ...draft, paymentPlanTemplateId: e.target.value })}
+                onChange={(e) => { setError(''); setDraft({ ...draft, paymentPlanTemplateId: e.target.value }); }}
                 className="mt-3 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
               >
-                <option value="">Select a template</option>
-                {templates?.data?.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
+                <PlanTemplateOptions templates={templates} />
               </select>
             ) : (
               <PlanInstallmentsEditor
@@ -932,7 +917,7 @@ export default function BookingWizard() {
                 <dt className="text-slate-500">Payment plan</dt>
                 <dd className="font-medium">
                   {draft.planMode === 'template'
-                    ? templates?.data?.find((t) => t.id === draft.paymentPlanTemplateId)?.name
+                    ? selected?.name
                     : `Custom (${draft.customInstallments.length} installments)`}
                 </dd>
               </div>
@@ -961,7 +946,7 @@ export default function BookingWizard() {
           ) : (
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || (draft.planMode === 'template' && !usable)}
               onClick={submitBooking}
               className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
             >

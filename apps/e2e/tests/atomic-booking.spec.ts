@@ -25,7 +25,7 @@ test.describe('atomic booking', () => {
       data: { companyId: fixture.companyId, rate: 5, description: 'GST 5% atomic', effectiveFrom: new Date('2019-04-01') },
     })).id;
     const template = await prisma.unit.findFirstOrThrow({ where: { companyId: fixture.companyId } });
-    for (const key of ['clean', 'refused', 'stuck']) {
+    for (const key of ['clean', 'refused', 'stuck', 'templates']) {
       const u = await prisma.unit.create({
         data: {
           companyId: fixture.companyId,
@@ -75,6 +75,46 @@ test.describe('atomic booking', () => {
     await page.getByRole('button', { name: 'Next' }).click(); // no co-applicants
     await expect(page.getByTestId('total-payable')).toHaveText('Total payable (GST included): ₹10,50,000.00');
   }
+
+  test('only templates with milestones can advance to confirmation', async ({ page }) => {
+    const companyId = fixture.companyId;
+    const empty = await prisma.paymentPlanTemplate.create({ data: { companyId, name: 'Empty schedule' } });
+    const ready = await prisma.paymentPlanTemplate.create({
+      data: {
+        companyId, name: 'Full schedule',
+        milestones: { create: { companyId, seq: 1, label: 'Full price', percent: 100 } },
+      },
+    });
+    const stale = await prisma.paymentPlanTemplate.create({
+      data: {
+        companyId, name: 'Schedule under revision',
+        milestones: { create: { companyId, seq: 1, label: 'Original price', percent: 100 } },
+      },
+    });
+    await login(page, fixture);
+    await wizardToPlanStep(page, units.templates);
+    const select = page.locator('select').filter({ has: page.locator('option', { hasText: 'Select a template' }) });
+    await expect(select.locator(`option[value="${empty.id}"]`)).toBeDisabled();
+    const next = page.getByRole('button', { name: 'Next' });
+    await expect(next).toBeDisabled();
+    // The server still has the final say if a template changes after selection.
+    await select.selectOption(stale.id);
+    await next.click();
+    await page.getByLabel('Delay interest').selectOption('NONE');
+    await prisma.paymentPlanMilestone.deleteMany({ where: { companyId, templateId: stale.id } });
+    await page.getByRole('button', { name: 'Confirm & Book' }).click();
+    const error = page.getByText('Template has no milestones');
+    await expect(error).toBeVisible();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await select.selectOption(ready.id);
+    await expect(error).toHaveCount(0);
+    await next.click();
+    await expect(page.getByText('Full schedule', { exact: true })).toBeVisible();
+    await page.getByLabel('Delay interest').selectOption('NONE');
+    await page.getByRole('button', { name: 'Confirm & Book' }).click();
+    await expect(page).toHaveURL(/\/installments$/);
+    await expect(page.getByRole('cell', { name: 'Full price' })).toBeVisible();
+  });
 
   test('the earlier failing case now books cleanly', async ({ page }) => {
     await login(page, fixture);
@@ -151,10 +191,17 @@ test.describe('atomic booking', () => {
     });
     await prisma.unit.update({ where: { id: units.stuck }, data: { status: 'BOOKED' } });
 
+    const empty = await prisma.paymentPlanTemplate.create({
+      data: { companyId: fixture.companyId, name: 'Empty recovery schedule' },
+    });
     await login(page, fixture);
     await page.goto(`/postsales/bookings/${booking.id}/installments`);
     const panel = page.getByRole('region', { name: 'This booking has no payment plan' });
     await expect(panel).toContainText('₹10,50,000.00 (GST included)');
+    await panel.getByText('From template').click();
+    await expect(panel.locator(`option[value="${empty.id}"]`)).toBeDisabled();
+    await expect(panel.getByRole('button', { name: 'Create payment plan' })).toBeDisabled();
+    await panel.getByText('Custom schedule').click();
     await panel.getByRole('button', { name: '+ Add installment' }).click();
     await panel.getByPlaceholder('Label').fill('Balance');
     await panel.getByPlaceholder('Amount (₹)').fill('1000000');

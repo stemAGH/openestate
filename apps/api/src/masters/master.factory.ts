@@ -131,6 +131,11 @@ export function createMasterService(config: MasterModuleConfig) {
           where,
           skip,
           take: limit,
+          // The booking screens need to distinguish empty templates without
+          // fetching every milestone or changing other master lists.
+          ...(config.modelName === 'PaymentPlanTemplate'
+            ? { include: { _count: { select: { milestones: { where: { companyId } } } } } }
+            : {}),
           orderBy: sortBy
             ? { [sortBy]: sortOrder }
             : { sortOrder: 'asc' },
