@@ -40,16 +40,9 @@ Each has a written plan (root cause, options, tests, frozen code touched); none 
 
 ## v0.10.1: found in the v0.10.0 upgrade rehearsal (2026-11-09)
 
-- **nginx logs full request lines: apply a path-only log format automatically.** The API's
-  own log masks phone numbers (URL, query, Referer), and the apps send no Referer, but
-  nginx's default `combined` format still logs the full request line, query string
-  included (`GET /api/v1/inquiries?…&search=<phone>`). `install-native.sh` writes the
-  nginx site only at first install; `upgrade-native.sh` never touches it, so existing
-  installs keep the default. v0.10.0's release notes give operators a `log_format` to
-  apply by hand. For v0.10.1: ship the format in the site template (path without query
-  string, no referer) and have the upgrade add it to existing installs safely (a
-  `conf.d` file plus the `access_log` line, `nginx -t` before reload, and the original
-  kept if the test fails).
+- **nginx access log privacy** is implemented for native stock sites. See the
+  [upgrade instructions](docs/installation.md#nginx-access-log-privacy) for
+  older upgrade scripts and custom sites.
 - **The wizard's default booking date and an interest rule's "from" date use the
   server's or the UTC day**, a day behind IST between 00:00 and 05:30 IST (seen at 00:2x
   IST: the wizard defaulted to the previous day, and a rule attached then showed "from"
