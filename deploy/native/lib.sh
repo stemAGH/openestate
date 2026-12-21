@@ -493,3 +493,15 @@ print_post_migrate_findings() {
     warn "================================================================"
   fi
 }
+
+# Generated base64url passwords can start with "-". Read exact bytes on
+# stdin so Node cannot parse them as flags or expose them in its argv.
+hash_reset_password() (
+  cd "$1" || return 1
+  node -e "
+    const argon2 = require('@node-rs/argon2');
+    const password = require('node:fs').readFileSync(0, 'utf8');
+    argon2.hash(password, { algorithm: argon2.Algorithm.Argon2id })
+      .then(hash => process.stdout.write(hash));
+  "
+)
