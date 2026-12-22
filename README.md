@@ -10,6 +10,13 @@ like you would Zabbix or Wazuh, not a stack of containers you don't control.
 
 **[OpenEstate v0.10.2](docs/releases/v0.10.2-release-notes.md)** adds staff phone visibility controls, an optional second phone field, India calendar fixes and safer native upgrades. See the [changelog](CHANGELOG.md) for earlier releases and the [known gaps](docs/docs/features-and-usage.md#known-gaps-before-you-run-a-real-project-on-this) before onboarding a real project.
 
+## Official links
+
+- [StemAGH website](https://www.stemagh.com/)
+- [OpenEstate product page](https://www.stemagh.com/products/openestate/)
+- [StemAGH on LinkedIn](https://www.linkedin.com/company/stemagh/)
+- [OpenEstate on SourceForge](https://sourceforge.net/projects/openestate/) (alternate distribution and project page)
+
 ## Why OpenEstate
 
 - **Self-hostable first.** No mandatory SaaS dependency. Optional integrations
