@@ -521,6 +521,9 @@ jobs:
           for i in $(seq 1 30); do sudo -u postgres pg_isready && break; [ "$i" -eq 30 ] && { echo "::error::Postgres never became ready"; exit 1; }; sleep 1; done
           for i in $(seq 1 30); do redis-cli ping | grep -q PONG && break; [ "$i" -eq 30 ] && { echo "::error::Redis never became ready"; exit 1; }; sleep 1; done
 
+      - name: Check console backup compatibility with the package version
+        run: PATH="$(pg_config --bindir):$PATH" python3 deploy/native/test_recovery_console.py
+
       # install-native.sh runs setup-database.sh itself as part of the
       # documented flow (see deploy/native/install-native.sh) — this is
       # the same single command an admin runs, not a CI-only shortcut.

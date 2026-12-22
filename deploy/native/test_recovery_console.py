@@ -1,4 +1,5 @@
 """Run as a non-root user with PostgreSQL server tools on PATH."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -127,6 +128,39 @@ class ConsoleTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             current.verify(original)
         self.check_state(False)
+
+    def test_current_package_rejects_0101_backup_before_stopping_service(self):
+        # Keep the vault, key, release directory and configuration unchanged.
+        manifest = rc.CURRENT / 'api/package.json'
+        self.console.lock.close()
+        manifest.write_text('{"version":"0.10.1"}')
+        old = rc.Recovery()
+        try:
+            stamp = old.backup()
+        finally:
+            old.lock.close()
+        self.change()
+
+        root = rc.HERE.parents[1]
+        version = json.loads((root / 'apps/api/package.json').read_text())['version']
+        self.assertEqual(version, json.loads((root / 'package.json').read_text())['version'])
+        manifest.write_text(json.dumps({'version': version}))
+        current = rc.Recovery()
+        self.addCleanup(current.lock.close)
+        self.assertEqual(current.scope['version'], version)
+        with patch.object(rc, 'command') as command:
+            with self.assertRaises(ValueError):
+                current.operate(self.request(stamp))
+            command.assert_not_called()
+        self.check_state(True)
+
+        time.sleep(1.1)
+        current_stamp = current.backup()
+        self.assertEqual(current.verify(current_stamp), rc.VAULT / current_stamp)
+        for unsupported in (version + '-rc.1', version + '.1'):
+            manifest.write_text(json.dumps({'version': unsupported}))
+            with self.assertRaises(ValueError):
+                rc.scope()
 
     def request(self, stamp):
         return dict(action='restore', stamp=stamp, confirmation='RESTORE openestate ' + stamp)
