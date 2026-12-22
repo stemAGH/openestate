@@ -42,7 +42,7 @@ class ConsoleTest(unittest.TestCase):
             (base / name).chmod(0o700)
         patched = patch.multiple(rc, ENV=base/'openestate.env', UPLOADS=base/'uploads',
                                  VAULT=base/'vault', CURRENT=base/'current', CLEAN_ENV=env,
-                                 healthy=lambda: None)
+                                 healthy=lambda expected_version: None)
         patched.start()
         self.addCleanup(patched.stop)
         (rc.CURRENT / 'api').mkdir(parents=True)
@@ -74,6 +74,19 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual(self.sql('SELECT name FROM companies ORDER BY name'),
                          'A\nB\nC' if changed else 'A\nB')
         self.assertEqual(self.file.read_text(), 'changed' if changed else 'original')
+
+    def test_current_patch_release_rejects_previous_release_backup(self):
+        original = self.console.backup()
+        (rc.CURRENT / 'api/package.json').write_text('{"version":"0.10.1"}')
+        self.assertEqual(rc.scope()['version'], '0.10.1')
+        with self.assertRaises(ValueError):
+            self.console.verify(original)
+        self.console.lock.close()
+        current = rc.Recovery()
+        self.addCleanup(current.lock.close)
+        with self.assertRaises(ValueError):
+            current.verify(original)
+        self.check_state(False)
 
     def request(self, stamp):
         return dict(action='restore', stamp=stamp, confirmation='RESTORE openestate ' + stamp)
