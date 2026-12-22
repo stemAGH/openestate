@@ -431,7 +431,7 @@ companies**. CRM logins, including super admins, have no access through the
 app. Never grant the web service sudo privileges or expose this page through
 nginx, a public port or a shared demo.
 
-Use only on a trusted, single-host native 0.10.0 installation. This requires
+Use only on a trusted, single-host native 0.10.0 or 0.10.1 installation. This requires
 Python 3.10+, the root-owned trusted source checkout and native scripts, the
 standard systemd unit, PostgreSQL tools and local postgres peer access.
 Use the installer defaults for the database, Redis, uploads and API port.

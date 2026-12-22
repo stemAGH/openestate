@@ -12,6 +12,37 @@ from unittest.mock import patch
 import recovery_console as rc
 
 
+class HealthTest(unittest.TestCase):
+    @patch.object(rc.time, 'sleep')
+    @patch.object(rc.urllib.request, 'build_opener')
+    def test_restart_after_35_seconds(self, opener, sleep):
+        elapsed = 0
+        def wait(seconds):
+            nonlocal elapsed
+            elapsed += seconds
+        sleep.side_effect = wait
+        def connect(*args, **kwargs):
+            if elapsed < 35:
+                raise OSError('starting')
+            return response
+        response = opener.return_value.open.return_value
+        response.__enter__.return_value.read.return_value = (
+            b'{"version":"0.10.1","status":"ok","db":"ok","redis":"ok"}')
+        opener.return_value.open.side_effect = connect
+        rc.healthy('0.10.1')
+        self.assertLessEqual(elapsed, 120)
+
+    @patch.object(rc.time, 'sleep')
+    @patch.object(rc.urllib.request, 'build_opener')
+    def test_wrong_version_never_passes(self, opener, sleep):
+        response = opener.return_value.open.return_value
+        response.__enter__.return_value.read.return_value = (
+            b'{"version":"0.10.0","status":"ok","db":"ok","redis":"ok"}')
+        with self.assertRaises(RuntimeError):
+            rc.healthy('0.10.1')
+        self.assertEqual(opener.return_value.open.call_count, 60)
+
+
 class ConsoleTest(unittest.TestCase):
     def setUp(self):
         if os.geteuid() == 0:
@@ -42,7 +73,7 @@ class ConsoleTest(unittest.TestCase):
             (base / name).chmod(0o700)
         patched = patch.multiple(rc, ENV=base/'openestate.env', UPLOADS=base/'uploads',
                                  VAULT=base/'vault', CURRENT=base/'current', CLEAN_ENV=env,
-                                 healthy=lambda: None)
+                                 healthy=lambda expected_version: None)
         patched.start()
         self.addCleanup(patched.stop)
         (rc.CURRENT / 'api').mkdir(parents=True)
@@ -74,6 +105,28 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual(self.sql('SELECT name FROM companies ORDER BY name'),
                          'A\nB\nC' if changed else 'A\nB')
         self.assertEqual(self.file.read_text(), 'changed' if changed else 'original')
+
+    def test_startup_checks_exact_installed_version_before_listening(self):
+        with patch.object(rc, 'Recovery', return_value=self.console), \
+             patch.object(rc, 'healthy', side_effect=RuntimeError('wrong release')) as check, \
+             patch.object(rc, 'HTTPServer') as server:
+            with self.assertRaises(RuntimeError):
+                rc.serve()
+            check.assert_called_once_with('0.10.0')
+            server.assert_not_called()
+
+    def test_current_patch_release_rejects_previous_release_backup(self):
+        original = self.console.backup()
+        (rc.CURRENT / 'api/package.json').write_text('{"version":"0.10.1"}')
+        self.assertEqual(rc.scope()['version'], '0.10.1')
+        with self.assertRaises(ValueError):
+            self.console.verify(original)
+        self.console.lock.close()
+        current = rc.Recovery()
+        self.addCleanup(current.lock.close)
+        with self.assertRaises(ValueError):
+            current.verify(original)
+        self.check_state(False)
 
     def request(self, stamp):
         return dict(action='restore', stamp=stamp, confirmation='RESTORE openestate ' + stamp)
