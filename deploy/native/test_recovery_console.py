@@ -12,6 +12,37 @@ from unittest.mock import patch
 import recovery_console as rc
 
 
+class HealthTest(unittest.TestCase):
+    @patch.object(rc.time, 'sleep')
+    @patch.object(rc.urllib.request, 'build_opener')
+    def test_restart_after_35_seconds(self, opener, sleep):
+        elapsed = 0
+        def wait(seconds):
+            nonlocal elapsed
+            elapsed += seconds
+        sleep.side_effect = wait
+        def connect(*args, **kwargs):
+            if elapsed < 35:
+                raise OSError('starting')
+            return response
+        response = opener.return_value.open.return_value
+        response.__enter__.return_value.read.return_value = (
+            b'{"version":"0.10.1","status":"ok","db":"ok","redis":"ok"}')
+        opener.return_value.open.side_effect = connect
+        rc.healthy('0.10.1')
+        self.assertLessEqual(elapsed, 120)
+
+    @patch.object(rc.time, 'sleep')
+    @patch.object(rc.urllib.request, 'build_opener')
+    def test_wrong_version_never_passes(self, opener, sleep):
+        response = opener.return_value.open.return_value
+        response.__enter__.return_value.read.return_value = (
+            b'{"version":"0.10.0","status":"ok","db":"ok","redis":"ok"}')
+        with self.assertRaises(RuntimeError):
+            rc.healthy('0.10.1')
+        self.assertEqual(opener.return_value.open.call_count, 60)
+
+
 class ConsoleTest(unittest.TestCase):
     def setUp(self):
         if os.geteuid() == 0:

@@ -202,7 +202,8 @@ def healthy(expected_version):
             return None
 
     client = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
-    for _ in range(30):
+    # Match the native installer and upgrader restart allowance.
+    for _ in range(60):
         try:
             with client.open('http://127.0.0.1:3000/api/v1/health', timeout=2) as res:
                 status = json.loads(res.read(4096))
@@ -210,7 +211,7 @@ def healthy(expected_version):
                 return
         except (OSError, ValueError):
             pass
-        time.sleep(1)
+        time.sleep(2)
     raise RuntimeError('Health check did not pass')
 
 
