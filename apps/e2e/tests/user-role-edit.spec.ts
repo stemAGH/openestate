@@ -73,12 +73,22 @@ test('editing a user (name + role) persists, through the real form submit', asyn
     // fix: name changed AND role changed, submitted through the real form.
     const row = page.getByRole('row', { name: new RegExp(targetName) });
     await expect(row).toBeVisible();
-    await row.getByRole('link', { name: 'Edit' }).click();
-    await expect(page).toHaveURL(/\/admin\/users\/.+/);
-    // Wait for the form to be populated before typing. UserForm's reset()
-    // fills every field once the user, roles and users list have all
-    // loaded, and overwrites anything typed before then — a pre-existing
-    // app race (docs/todo.md), worked around here rather than fixed.
+    // Hold the real edit response until the page has mounted. Staff must
+    // not be able to type into a blank form that reset() would overwrite.
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(/\/api\/v1\/users\/[^/?]+$/, async (route) => {
+      await pending;
+      await route.continue();
+    }, { times: 1 });
+    try {
+      await row.getByRole('link', { name: 'Edit' }).click();
+      await expect(page.getByRole('heading', { name: 'Edit User' })).toBeVisible();
+      await expect(controlAfterLabel(page, 'Name')).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Update User' })).toBeDisabled();
+    } finally {
+      release();
+    }
     await expect(controlAfterLabel(page, 'Name')).toHaveValue(targetName);
 
     const editedName = `${targetName} Edited`;

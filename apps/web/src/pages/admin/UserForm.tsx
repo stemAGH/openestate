@@ -33,7 +33,12 @@ interface UserOption {
 
 export default function UserForm() {
   const { id } = useParams<{ id: string }>();
-  const isEdit = id && id !== 'new';
+  return <UserEditor key={id} id={id} />;
+}
+
+function UserEditor({ id }: { id?: string }) {
+  const isEdit = !!id && id !== 'new';
+  const [initialized, setInitialized] = useState(!isEdit);
   const navigate = useNavigate();
   const { hasPermission, user: currentUser } = useAuth();
   const [error, setError] = useState('');
@@ -42,7 +47,7 @@ export default function UserForm() {
   // own fix for this same shape mismatch.
   // A role that can open users but not roles (sales_manager) sees the user's current role only.
   const canReadRoles = hasPermission(PERMISSIONS.ADMIN_ROLE_READ);
-  const { data: fetchedRoles } = useQuery<Role[]>({
+  const { data: fetchedRoles, isError: rolesFailed } = useQuery<Role[]>({
     queryKey: ['roles-all'],
     queryFn: () => api('/roles'),
     enabled: canReadRoles,
@@ -51,16 +56,16 @@ export default function UserForm() {
   // GET /users IS paginated ({data, meta}) — 100 is paginationQuerySchema's
   // own max limit, the most this endpoint will ever return in one page
   // without building a search-as-you-type control.
-  const { data: usersPage } = useQuery({
+  const { data: usersPage, isError: usersFailed } = useQuery({
     queryKey: ['users-all-for-manager-picker'],
     queryFn: () => api<{ data: UserOption[] }>('/users?limit=100'),
   });
   const managerOptions = (usersPage?.data ?? []).filter((u) => u.id !== id);
 
-  const { data: existingUser } = useQuery({
+  const { data: existingUser, isError: userFailed, isFetching: fetchingUser } = useQuery({
     queryKey: ['user', id],
     queryFn: () => api<Record<string, unknown>>(`/users/${id}`),
-    enabled: !!isEdit,
+    enabled: isEdit,
   });
   const roles: Role[] | undefined = canReadRoles
     ? fetchedRoles
@@ -99,7 +104,9 @@ export default function UserForm() {
     // retroactively apply once the options DO render. Gating on both
     // queries means reset() only runs once the role dropdown actually has
     // something for roleId to match against.
-    if (existingUser && roles && usersPage) {
+    // Start from the current record, then leave the editor alone. A background
+    // query refresh must not reset unsaved edits. Changing the route remounts it.
+    if (!initialized && !fetchingUser && existingUser && roles && usersPage) {
       // Real bug, caught by a Playwright run of this exact flow: reset()
       // seeds react-hook-form's internal values for EVERY key passed to
       // it, regardless of whether that field is currently rendered as an
@@ -120,8 +127,9 @@ export default function UserForm() {
         roleId: (existingUser.role as Role)?.id,
         managerId: (existingUser.managerId as string | null) ?? null,
       });
+      setInitialized(true);
     }
-  }, [existingUser, roles, usersPage, reset]);
+  }, [existingUser, roles, usersPage, reset, initialized, fetchingUser]);
 
   const createMutation = useApiMutation<unknown, CreateUserDto>(
     'POST',
@@ -159,6 +167,7 @@ export default function UserForm() {
   });
 
   const onSubmit = async (data: CreateUserDto) => {
+    if (!initialized) return;
     setError('');
     try {
       if (isEdit) {
@@ -184,11 +193,17 @@ export default function UserForm() {
         </div>
       )}
 
+      {!initialized && (userFailed || usersFailed || rolesFailed ? (
+        <p role="alert">Could not load user details. <Link to="/admin/users">Back to users</Link></p>
+      ) : (
+        <p role="status">Loading user details…</p>
+      ))}
       <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
         <div>
           <label className="block text-sm font-medium text-slate-700">Name</label>
           <input
             type="text"
+            disabled={!initialized}
             {...register('name')}
             className="mt-1 input"
           />
@@ -242,6 +257,7 @@ export default function UserForm() {
           <label className="block text-sm font-medium text-slate-700">Phone</label>
           <input
             type="text"
+            disabled={!initialized}
             {...register('phone')}
             className="mt-1 input"
           />
@@ -251,6 +267,7 @@ export default function UserForm() {
         <div>
           <label className="block text-sm font-medium text-slate-700">Role</label>
           <select
+            disabled={!initialized}
             {...register('roleId')}
             className="mt-1 input"
           >
@@ -267,6 +284,7 @@ export default function UserForm() {
         <div>
           <label className="block text-sm font-medium text-slate-700">Manager</label>
           <select
+            disabled={!initialized}
             {...register('managerId', {
               // Native <select>s only ever produce strings — zod's
               // `.nullable()` expects a real null for "no manager", not
@@ -293,7 +311,7 @@ export default function UserForm() {
         <div className="flex gap-3 pt-2">
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={!initialized || isSubmitting}
             className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
           >
             {isSubmitting ? 'Saving…' : isEdit ? 'Update User' : 'Create User'}

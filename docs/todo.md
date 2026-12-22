@@ -1766,16 +1766,12 @@ side effect of logging a call), but nobody has actually asked for
 either behavior — this is speculative, not SOP-mandated. Whoever
 changes it should decide deliberately, not fix it as a "bug."
 
-## `UserForm` wipes anything typed before the user record finishes loading
+## Fixed (unreleased): staff edits while the record is loading
 
-`apps/web/src/pages/admin/UserForm.tsx` calls `reset()` once the user,
-roles and users-list queries have all arrived, and that overwrites every
-field — so anything an admin types into the edit form before then is
-silently lost. Pre-existing. Surfaced by a flaky `user-role-edit.spec.ts`
-(it typed the new name the moment the URL matched; the role, picked
-later, survived and the name didn't), and worked around in the spec by
-waiting for the form to be populated — not fixed in the app. A real
-admin on a slow connection hits the same thing.
+The staff editor waits for the user, role options and manager list before
+accepting changes. A background refresh cannot reset an edit in progress.
+`user-role-edit.spec.ts` holds the user response, checks the disabled controls
+and verifies that a saved name and role persist after reloading.
 
 ## `apps/e2e`'s CI job has a real, pre-existing intermittent flakiness under concurrency — found while shipping the pre-sales reporting suite, not caused by it
 
