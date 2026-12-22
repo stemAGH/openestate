@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requestList } from './request-list';
 import { hasNoNul, NO_NUL_MESSAGE } from './pagination.dto';
 
 // ── Clock (injectable "now" for deterministic ageing/escalation) ──
@@ -147,7 +148,7 @@ export const createApplicantSchema = z
   .object({
     name: z.string().min(1).max(255),
     primaryPhone: z.string().min(1).max(20),
-    alternatePhones: z.array(z.string().max(20)).default([]),
+    alternatePhones: requestList(z.string().max(20)).default([]),
     email: z.string().email().max(255).optional(),
     addressLine1: z.string().max(255).optional(),
     city: z.string().max(100).optional(),
@@ -231,7 +232,7 @@ export const inquiryListQuerySchema = z
     status: z
       .string()
       .transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean))
-      .pipe(z.array(z.nativeEnum(INQUIRY_STATUS)).min(1))
+      .pipe(requestList(z.nativeEnum(INQUIRY_STATUS), 1))
       .optional(),
     temperatureId: z.string().uuid().optional(),
     projectId: z.string().uuid().optional(),

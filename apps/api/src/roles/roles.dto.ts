@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requestList } from '@openestate/shared';
 
 export const createRoleSchema = z
   .object({
@@ -12,7 +13,7 @@ export const createRoleSchema = z
       .min(1)
       .max(100)
       .regex(/^[a-z][a-z0-9_-]*$/),
-    permissionIds: z.array(z.string().uuid()).default([]),
+    permissionIds: requestList(z.string().uuid()).default([]),
   })
   .strict();
 
@@ -21,7 +22,7 @@ export type CreateRoleDto = z.infer<typeof createRoleSchema>;
 export const updateRoleSchema = z
   .object({
     name: z.string().min(1).max(255).optional(),
-    permissionIds: z.array(z.string().uuid()).optional(),
+    permissionIds: requestList(z.string().uuid()).optional(),
   })
   .strict();
 

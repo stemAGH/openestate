@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requestList } from './request-list';
 
 export const WEBHOOK_DELIVERY_STATUS = {
   PENDING: 'PENDING',
@@ -11,7 +12,7 @@ export const createWebhookEndpointSchema = z
     name: z.string().min(1).max(255),
     url: z.string().url().max(500),
     secret: z.string().min(16).max(500),
-    eventTypes: z.array(z.string().min(1)).min(1),
+    eventTypes: requestList(z.string().min(1), 1),
   })
   .strict();
 export type CreateWebhookEndpointDto = z.infer<typeof createWebhookEndpointSchema>;
@@ -21,7 +22,7 @@ export const updateWebhookEndpointSchema = z
     name: z.string().min(1).max(255).optional(),
     url: z.string().url().max(500).optional(),
     secret: z.string().min(16).max(500).optional(),
-    eventTypes: z.array(z.string().min(1)).min(1).optional(),
+    eventTypes: requestList(z.string().min(1), 1).optional(),
   })
   .strict();
 export type UpdateWebhookEndpointDto = z.infer<typeof updateWebhookEndpointSchema>;
