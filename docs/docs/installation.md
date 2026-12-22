@@ -335,6 +335,15 @@ cd /opt/openestate-src/deploy/native
 sudo ./upgrade-native.sh --ref v0.10.1
 ```
 
+**Build failures.** The upgrader loads its build helper from the source
+checkout at startup. An older checkout (including v0.10.1) can continue
+after a failed Prisma generation even if the target contains the fix.
+If you see a build error, check whether migration started before retrying.
+If it did, follow the rollback instructions with the original pre-upgrade
+backup. Keep that backup even if you run the upgrader again. With the
+updated helper, a failed build stops before migration and leaves the running
+release in place.
+
 **Always pass a release tag (like `v0.10.1`), never a branch name such as `master`.**
 An install whose upgrade script is older than v0.8.3 (every install upgrading to
 v0.8.3 for the first time) checks out the *local* copy of a branch with that name.

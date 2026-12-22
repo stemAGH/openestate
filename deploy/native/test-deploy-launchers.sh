@@ -157,6 +157,45 @@ rcN "N: dangling symlink fails"
 ln -sfn "$TMP/outside" "$BIN/tsx"
 run 0
 rcN "N: external executable fails"; has "N: explains escaped target" "outside the release"
+# Call build_release exactly as install-native.sh and upgrade-native.sh do.
+# Bash ignores errexit inside functions called on the left of ||, even in
+# nested subshells. Pre-existing build outputs must not mask a failure.
+check_build() (
+  set -e
+  local stage="$1" src="$TMP/source-$1" releases="$TMP/releases-$1" result
+  mkdir -p "$src"/{apps/web/dist,apps/portal/dist,packages/db/prisma}
+  for pkg in packages/db packages/shared packages/plugin-sdk plugins/generic-sales; do
+    mkdir -p "$src/$pkg/dist"
+    touch "$src/$pkg/package.json"
+  done
+  pnpm() {
+    if [[ "$stage" = workspace && "$*" = "--filter @openestate/db generate" ]]; then
+      return 17
+    fi
+    if [[ "$*" = *" deploy "* ]]; then
+      local bin="${!#}/node_modules/.bin"
+      mkdir -p "$bin"
+      printf '#!/bin/sh\nexit 0\n' >"$bin/tsx"
+      printf '#!/bin/sh\nif [ "$1" = generate ]; then exit %s; fi\n' "$prisma_status" >"$bin/prisma"
+      chmod +x "$bin"/{tsx,prisma}
+    fi
+  }
+  local prisma_status=0
+  if [ "$stage" = deployed ]; then prisma_status=133; fi
+  result="$(build_release "$src" "$releases")" || {
+    [ -z "$result" ] && [ "$stage" != success ] && exit 0
+    exit 1
+  }
+  [ "$stage" = success ] && [ -d "$result/web" ] && [ -d "$result/portal" ]
+)
+for stage in success workspace deployed; do
+  if check_build "$stage" 2>"$TMP/$stage.log"; then
+    ok "build_release: $stage"
+  else
+    cat "$TMP/$stage.log"
+    bad "build_release: $stage"
+  fi
+done
 
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

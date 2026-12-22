@@ -263,22 +263,25 @@ build_release() {
     # service, never on the build that produces it.
     unset NODE_ENV
     log "Installing workspace dependencies..."
-    pnpm install --frozen-lockfile
+    # Both callers test the result with || die, which disables errexit
+    # throughout this function. Stop explicitly before stale outputs can
+    # hide a failed build and allow migrations to start.
+    pnpm install --frozen-lockfile || exit 1
 
     log "Building packages in dependency order..."
-    pnpm --filter @openestate/db generate
-    pnpm --filter @openestate/shared build
-    pnpm --filter @openestate/db build
-    pnpm --filter @openestate/plugin-sdk build
-    pnpm --filter @openestate/generic-sales build
-    pnpm --filter @openestate/api build
+    pnpm --filter @openestate/db generate || exit 1
+    pnpm --filter @openestate/shared build || exit 1
+    pnpm --filter @openestate/db build || exit 1
+    pnpm --filter @openestate/plugin-sdk build || exit 1
+    pnpm --filter @openestate/generic-sales build || exit 1
+    pnpm --filter @openestate/api build || exit 1
 
     log "Building frontends (VITE_API_URL empty — same-origin via nginx)..."
     export VITE_API_URL=""
-    pnpm --filter @openestate/web build
-    pnpm --filter @openestate/portal build
+    pnpm --filter @openestate/web build || exit 1
+    pnpm --filter @openestate/portal build || exit 1
 
-    mkdir -p "$release_dir"
+    mkdir -p "$release_dir" || exit 1
 
     log "Deploying API as a standalone production tree..."
     # pnpm 9 bug (seen with 9.15.0 and 9.15.9, the latest 9.x): when the deploy
@@ -294,15 +297,15 @@ build_release() {
     # creation and chmod. On Linux, link directly to the package executable
     # instead. Scope this setting to staging the production API.
     local rel stray tail
-    rel="$(realpath -m --relative-to="$(pwd)" "${release_dir}/api")"
-    stray="$(realpath -m "apps/api/${rel}")"
+    rel="$(realpath -m --relative-to="$(pwd)" "${release_dir}/api")" || exit 1
+    stray="$(realpath -m "apps/api/${rel}")" || exit 1
     run_api_deploy "${release_dir}/api" "$stray" \
       pnpm --filter @openestate/api deploy --prod --config.prefer-symlinked-executables=true "${release_dir}/api" || exit 1
     if [ "${rel#../}" != "$rel" ] && [ "$stray" != "$(realpath -m "${release_dir}/api")" ] && [ -d "$stray" ]; then
       # The stray tree mirrors the path below the common ancestor, ending in
       # this build's new release id, so nothing else can live in it. Its
       # parents are removed only if empty (pnpm created them).
-      rm -rf "$stray"
+      rm -rf "$stray" || exit 1
       tail="$rel"
       while [ "${tail#../}" != "$tail" ]; do tail="${tail#../}"; done
       tail="$(dirname "$tail")"
@@ -318,11 +321,11 @@ build_release() {
     # git-tracked-files selection skips them) copied back in at the same
     # relative path the deployed api's node_modules resolution expects.
     for pkg in packages/db packages/shared packages/plugin-sdk plugins/generic-sales; do
-      mkdir -p "${release_dir}/api/${pkg}"
-      cp -r "${pkg}/dist" "${release_dir}/api/${pkg}/dist"
-      cp "${pkg}/package.json" "${release_dir}/api/${pkg}/package.json"
+      mkdir -p "${release_dir}/api/${pkg}" || exit 1
+      cp -r "${pkg}/dist" "${release_dir}/api/${pkg}/dist" || exit 1
+      cp "${pkg}/package.json" "${release_dir}/api/${pkg}/package.json" || exit 1
     done
-    cp -r packages/db/prisma "${release_dir}/api/packages/db/prisma"
+    cp -r packages/db/prisma "${release_dir}/api/packages/db/prisma" || exit 1
 
     # Prisma's generated query-engine client (node_modules/.prisma/, built
     # from schema.prisma) isn't carried over by `pnpm deploy` either — its
@@ -338,10 +341,10 @@ build_release() {
     # is cheap (no new downloads) and unambiguous — no cross-directory
     # glob-matching required.
     "${release_dir}/api/node_modules/.bin/prisma" generate \
-      --schema "${release_dir}/api/packages/db/prisma/schema.prisma"
+      --schema "${release_dir}/api/packages/db/prisma/schema.prisma" || exit 1
 
-    cp -r apps/web/dist "${release_dir}/web"
-    cp -r apps/portal/dist "${release_dir}/portal"
+    cp -r apps/web/dist "${release_dir}/web" || exit 1
+    cp -r apps/portal/dist "${release_dir}/portal" || exit 1
   ) >&2
   local build_status=$?
   # Explicit check, not reliance on `set -e` propagating through this
