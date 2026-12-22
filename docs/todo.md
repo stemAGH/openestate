@@ -4,7 +4,7 @@ Cross-phase follow-ups that were consciously deferred, with the phase where
 they're expected to land. Each entry should say *what*, *why deferred*, and
 *what unblocks it*.
 
-## Customer phone visibility: candidate
+## Customer phone visibility (merged, unreleased)
 
 The per-user implementation supersedes the earlier proposal for a role permission
 that would expose full numbers directly in lists. Lists remain masked; eligible
@@ -12,7 +12,7 @@ users can reveal a number on demand. Customer record details and supported CSV
 exports enforce the per-user policy. Phone number custom fields follow the same
 policy. See the draft [next release notes](releases/next-release-notes.md).
 
-## v0.10.1: found in the v0.10.0 functional sweep (2026-11-12), owner's ruling pending or planned
+## Follow-ups from the v0.10.0 functional sweep (2026-11-12), owner's ruling pending or planned
 
 Each has a written plan (root cause, options, tests, frozen code touched); none is built yet.
 
@@ -36,17 +36,16 @@ Each has a written plan (root cause, options, tests, frozen code touched); none 
   without warning; the project-rollup CSV uses raw field names as headers; list endpoints
   other than those made strict in v0.10.0 still ignore unknown query parameters.
 
-## v0.10.1: found in the v0.10.0 upgrade rehearsal (2026-11-09)
+## Follow-ups from the v0.10.0 upgrade rehearsal (2026-11-09)
 
 - **nginx access log privacy** is implemented for native stock sites. See the
   [upgrade instructions](docs/installation.md#nginx-access-log-privacy) for
   older upgrade scripts and custom sites.
-- **The wizard's default booking date and an interest rule's "from" date use the
-  server's or the UTC day**, a day behind IST between 00:00 and 05:30 IST (seen at 00:2x
-  IST: the wizard defaulted to the previous day, and a rule attached then showed "from"
-  the previous day). Move both to the IST day (`istDayBounds` / `formatDate`).
-- **The booking wizard still shows YYYY-MM-DD on Confirm.** Use the shared
-  DD-MM-YYYY formatter there. Installment due dates now use the IST formatter.
+- **Merged, unreleased.** New booking drafts default to the IST calendar day.
+  Confirmation and installment dates use DD-MM-YYYY.
+- **Open decision on interest.** Rule attachment still uses the UTC day. Decide
+  whether the effective day and settlement under the previous rule should both
+  follow IST, especially between 00:00 and 05:30 IST. This affects accrual.
 - **The wizard offers payment-plan templates with no milestones** (on the test bed, 3 of
   5), and booking with one is refused ("Template has no milestones"). Hide or disable
   templates without milestones. After that refusal the message also stays on screen when a
@@ -55,7 +54,7 @@ Each has a written plan (root cause, options, tests, frozen code touched); none 
 ## Follow-ups from the 2026-11-08 staff UI audit (owner decision: separate PRs)
 
 - **Done in the phone-masking PR: phone numbers in list views and logs.** Lists show the
-  last 4 digits for every role; detail endpoints and CSV exports keep the full number.
+  last 4 digits. Detail views and supported exports now follow the per-user setting above.
 - **Empty Accounts dashboard (accounts UI PR).** Accounts lands on a dashboard with no
   work on it (only "Your role doesn't have access to pre-sales data…"); seen again in the
   v0.10.0 rehearsal. Root-cause as a bug, with tests, in the accounts UI PR; the cheque
@@ -135,7 +134,7 @@ Company Config, User form, Role form, Project detail, Receipt Entry, Applicant 3
 Dues Dashboard, Post-sales Reports and Settings; and Receipt Entry's positive
 `tabindex`. (Inquiry detail's were fixed in the sales UI PR.)
 
-## Fixed (unreleased): wizard: a refused payment plan left a booking with no plan
+## Fixed in v0.10.0: a refused payment plan left a booking with no plan
 
 Fixed with option (c), owner-approved: `POST /bookings/with-plan` creates the
 booking, its plan and its optional interest rule in one transaction, and

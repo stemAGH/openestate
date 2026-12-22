@@ -20,6 +20,16 @@ Release notes (draft): [next-release-notes.md](docs/releases/next-release-notes.
 - Customer phone numbers in record views and supported CSV exports now respect
   each staff member's phone visibility setting. Clearly named legacy phone custom
   fields are also masked without rewriting stored values.
+- The stock native nginx site omits query strings and Referer from new access
+  entries. See the [first-upgrade instructions](docs/docs/installation.md#nginx-access-log-privacy).
+
+### Fixed
+
+- New booking drafts use the IST calendar day. Confirmation and installment
+  due dates use DD-MM-YYYY, including in browsers west of UTC.
+- Native staff password recovery accepts passwords beginning with a hyphen.
+- The native API build avoids competing pnpm launcher writes and verifies
+  the deployed Prisma and tsx executables.
 
 ## [0.10.1] - 2026-12-15
 
