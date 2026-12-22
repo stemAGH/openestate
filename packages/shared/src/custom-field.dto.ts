@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requestList } from './request-list';
 
 export const CUSTOM_FIELD_TYPES = [
   'TEXT',
@@ -127,7 +128,7 @@ function schemaForType(def: CustomFieldDefinitionLike): z.ZodTypeAny {
       // The service also refuses to empty them; this is the second layer.
       return opts.length > 0 ? z.enum(opts as [string, ...string[]]) : z.never();
     case 'MULTI_SELECT':
-      return opts.length > 0 ? z.array(z.enum(opts as [string, ...string[]])) : z.never();
+      return opts.length > 0 ? requestList(z.enum(opts as [string, ...string[]])) : z.never();
     default:
       return z.never();
   }
@@ -181,7 +182,7 @@ export const createCustomFieldSchema = z
     label: z.string().min(1).max(255),
     fieldType: z.enum(CUSTOM_FIELD_TYPES),
     isRequired: z.boolean().default(false),
-    options: z.array(z.string().max(255)).optional(),
+    options: requestList(z.string().max(255)).optional(),
     defaultValue: z.string().max(500).optional(),
     // v0.8.0 layer (c): skip the Aadhaar value guard for this field.
     allowsTwelveDigitValues: z.boolean().default(false),
@@ -195,7 +196,7 @@ export const updateCustomFieldSchema = z
   .object({
     label: z.string().min(1).max(255).optional(),
     isRequired: z.boolean().optional(),
-    options: z.array(z.string().max(255)).optional(),
+    options: requestList(z.string().max(255)).optional(),
     defaultValue: z.string().max(500).optional(),
     allowsTwelveDigitValues: z.boolean().optional(),
     sortOrder: z.number().int().min(0).optional(),

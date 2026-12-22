@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requestList } from './request-list';
 import { percentOf } from './money';
 import { RECEIPT_MODE } from './finance';
 
@@ -134,7 +135,7 @@ const commissionRuleBaseSchema = z
     flatPercent: z.coerce.number().min(0).max(100).optional(),
     flatPaise: paise().optional(),
     milestones: commissionMilestonesSchema.optional(),
-    slabs: z.array(commissionSlabInputSchema).optional(),
+    slabs: requestList(commissionSlabInputSchema).optional(),
   })
   .strict();
 

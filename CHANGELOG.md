@@ -44,6 +44,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Updated HTTP, upload, image, browser and transitive dependencies. Booking
   co-applicant and bulk rate ID limits now run before per-item validation.
+- Large invalid lists stop at the first failing batch without limiting valid
+  financial records or changing their row numbers. Updated Prisma and ExcelJS
+  dependencies, test tooling and the documentation build. See the
+  [audit notes](docs/releases/v0.10.2-release-notes.md#dependency-audit-notes).
 
 ## [0.10.1] - 2026-12-15
 
