@@ -20,6 +20,19 @@ function daysAgo(n: number): Date {
   return new Date(FROZEN_NOW.getTime() - n * 86_400_000);
 }
 
+it('defaults daily inquiries to the India day even while the UTC date is still March', async () => {
+  const midnight = { now: () => new Date('2026-03-31T18:30:00Z') };
+  const findMany = async ({ where }: { where: { createdAt: unknown } }) => {
+    expect(where.createdAt).toEqual({
+      gte: new Date('2026-03-31T18:30:00Z'),
+      lte: new Date('2026-04-01T18:29:59.999Z'),
+    });
+    return [];
+  };
+  const service = new ReportsService({ inquiry: { findMany } } as never, midnight, undefined as never);
+  await service.dailyInquiriesStaffWise('company', { visibleUserIds: null }, {});
+});
+
 describeIf('Presales reports: ageing buckets + funnel reconciliation', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let systemPrisma: any;
