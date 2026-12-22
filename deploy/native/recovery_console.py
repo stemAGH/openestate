@@ -21,7 +21,7 @@ UPLOADS = Path('/var/lib/openestate/uploads')
 VAULT = Path('/var/backups/openestate-console')
 CURRENT = Path('/opt/openestate/current')
 DATABASE = 'openestate'
-VERSION = '0.10.0'
+SUPPORTED_VERSIONS = {'0.10.0', '0.10.1', '0.10.2'}
 PARTS = ('db.sql', 'uploads.tar.gz', 'openestate.env')
 STAMP = re.compile(r'[0-9]{8}-[0-9]{6}')
 SERVICE = 'openestate-api'
@@ -86,8 +86,9 @@ def scope():
             name + r'=postgresql://' + role + r':[A-Za-z0-9_-]+@localhost:5432/' + DATABASE, entries[0]))
     require([s for s in lines if s.startswith('UPLOADS_DIR=')] == ['UPLOADS_DIR=' + str(UPLOADS)])
     release = CURRENT.resolve(strict=True)
-    require(json.loads((release / 'api/package.json').read_text())['version'] == VERSION)
-    return dict(database=DATABASE, version=VERSION, release=release.name, config=digest(ENV))
+    version = json.loads((release / 'api/package.json').read_text())['version']
+    require(version in SUPPORTED_VERSIONS)
+    return dict(database=DATABASE, version=version, release=release.name, config=digest(ENV))
 
 
 def validate_archive(path):
@@ -172,7 +173,7 @@ class Recovery:
         else:
             require(data == {'action': 'backup'})
         # Quiesce the app and its background workers through the safety copy.
-        healthy()
+        healthy(self.scope['version'])
         command('systemctl', 'is-active', '--quiet', SERVICE)
         command('systemctl', 'stop', SERVICE)
         started_restore = False
@@ -189,27 +190,28 @@ class Recovery:
             # A partial restore needs a human. Do not start the app over a failed load.
             if not started_restore:
                 command('systemctl', 'start', SERVICE)
-        healthy()
+        healthy(self.scope['version'])
         if restore:
             return 'Restored ' + source.name + '. Pre-restore backup: ' + safe + '.'
         return 'Created and checked ' + safe + '.'
 
 
-def healthy():
+def healthy(expected_version):
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *args):
             return None
 
     client = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
-    for _ in range(30):
+    # Match the native installer and upgrader restart allowance.
+    for _ in range(60):
         try:
             with client.open('http://127.0.0.1:3000/api/v1/health', timeout=2) as res:
                 status = json.loads(res.read(4096))
-            if status.get('version') == VERSION and all(status.get(k) == 'ok' for k in ('status','db','redis')):
+            if status.get('version') == expected_version and all(status.get(k) == 'ok' for k in ('status','db','redis')):
                 return
         except (OSError, ValueError):
             pass
-        time.sleep(1)
+        time.sleep(2)
     raise RuntimeError('Health check did not pass')
 
 
@@ -262,7 +264,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def serve():
     recovery = Recovery()
-    healthy()
+    healthy(recovery.scope['version'])
     code = secrets.token_urlsafe(32)
     with HTTPServer(('127.0.0.1', 3947), Handler) as server:
         server.host = '127.0.0.1:3947'

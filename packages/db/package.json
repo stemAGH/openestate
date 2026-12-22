@@ -1,6 +1,6 @@
 {
   "name": "@openestate/db",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "private": true,
   "license": "AGPL-3.0-only",
   "main": "./dist/index.js",
@@ -9,7 +9,7 @@
     "seed": "tsx prisma/seed.ts"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node ../../scripts/clean-workspace-dist.mjs && tsc -p tsconfig.json",
     "lint": "eslint src",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
@@ -31,7 +31,7 @@
   "devDependencies": {
     "@types/node": "^22.10.2",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.8",
+    "vitest": "^3.2.7",
     "zod": "^3.24.1"
   }
 }

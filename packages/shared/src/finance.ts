@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { requestList } from './request-list';
+import { boundedIds } from './bounded-ids';
 
 // ── Enums (mirror the Prisma schema) ────────────────────────
 
@@ -222,12 +224,12 @@ export const createBookingSchema = z
   .object({
     unitId: z.string().uuid(),
     primaryApplicantId: z.string().uuid(),
-    coApplicantIds: z.array(z.string().uuid()).max(5).default([]),
+    coApplicantIds: boundedIds(5).default([]),
     bookingDate: isoDate(),
     /** Overrides the default (project location) place-of-supply at creation. */
     placeOfSupplyStateCode: z.string().length(2).optional(),
     paymentPlanTemplateId: z.string().uuid().optional(),
-    costLines: z.array(bookingCostLineInputSchema).min(1),
+    costLines: requestList(bookingCostLineInputSchema, 1),
   })
   .strict();
 export type CreateBookingDto = z.infer<typeof createBookingSchema>;
@@ -249,7 +251,7 @@ export const createPaymentPlanSchema = z
   .object({
     name: z.string().min(1).max(255),
     isCustom: z.boolean().default(true),
-    installments: z.array(installmentInputSchema).min(1),
+    installments: requestList(installmentInputSchema, 1),
   })
   .strict();
 export type CreatePaymentPlanDto = z.infer<typeof createPaymentPlanSchema>;
@@ -259,7 +261,7 @@ export const bookingQuoteSchema = z
   .object({
     unitId: z.string().uuid(),
     placeOfSupplyStateCode: z.string().length(2).optional(),
-    costLines: z.array(bookingCostLineInputSchema).min(1),
+    costLines: requestList(bookingCostLineInputSchema, 1),
   })
   .strict();
 export type BookingQuoteDto = z.infer<typeof bookingQuoteSchema>;
@@ -279,7 +281,7 @@ export const createBookingWithPlanSchema = createBookingSchema
         .object({
           mode: z.literal('custom'),
           name: z.string().min(1).max(255).default('Custom Plan'),
-          installments: z.array(installmentInputSchema).min(1),
+          installments: requestList(installmentInputSchema, 1),
         })
         .strict(),
     ]),
@@ -313,7 +315,7 @@ export const createReceiptSchema = z
     receiptDate: isoDate(),
     mode: z.nativeEnum(RECEIPT_MODE),
     grossAmountPaise: z.coerce.bigint().min(1n),
-    allocations: z.array(receiptAllocationInputSchema).min(1),
+    allocations: requestList(receiptAllocationInputSchema, 1),
     receiptTypeId: z.string().uuid().optional(),
     bankId: z.string().uuid().optional(),
     instrumentNumber: z.string().max(50).optional(),

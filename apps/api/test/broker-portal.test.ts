@@ -6,7 +6,7 @@
  * direct-column entries) + RLS's broker branch (Booking, GeneratedDocument).
  * Requires DATABASE_URL_TEST + DATABASE_URL_TEST_SYSTEM.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { Reflector } from '@nestjs/core';
 import { runWithTenant } from '@openestate/db';
 import { PERMISSIONS, SYSTEM_ROLES, ROLE_PERMISSIONS, NOC_STATUS, COMMISSION_ENTRY_TYPE } from '@openestate/shared';
@@ -194,7 +194,12 @@ describeIf('Phase 6 broker-portal (commit 3)', () => {
     const brokerA = await makeBroker(systemPrisma, fx.companyId);
     const brokerB = await makeBroker(systemPrisma, fx.companyId);
 
-    const docA = await documents.generateBrokerStatementPdf(fx.companyId, brokerA, fx.userId);
+    // IST midnight is still the previous UTC day. Keep database timers real.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-03-31T18:30:00Z'));
+    const docA = await documents.generateBrokerStatementPdf(fx.companyId, brokerA, fx.userId)
+      .finally(() => vi.useRealTimers());
+    expect(docA.originalName).toMatch(/-2026-04-01\.pdf$/);
     await documents.generateBrokerStatementPdf(fx.companyId, brokerB, fx.userId);
 
     const listA = await asPortalBroker(brokerA, () => documents.listForBrokerPortal(fx.companyId, brokerA));

@@ -102,12 +102,12 @@ SSH into your server as a user with sudo access, install the prerequisites
 above, then clone the repository and run the installer from inside it:
 
 ```bash
-sudo git clone --branch v0.10.1 https://github.com/stemAGH/openestate.git /opt/openestate-src
+sudo git clone --branch v0.10.2 https://github.com/stemAGH/openestate.git /opt/openestate-src
 cd /opt/openestate-src/deploy/native
 sudo ./install-native.sh --server-name crm.yourcompany.com
 ```
 
-Use the published release tag. An unpinned clone can include unreleased
+Use these versioned commands only after the tag is published. An unpinned clone can include unreleased
 changes. For upgrades use [section 6](#6-upgrading-to-a-new-version).
 
 Use the hostname you control. For an IP-only install omit `--server-name`.
@@ -295,7 +295,7 @@ journalctl -u openestate-api -n 200    # last 200 lines
 
 ### nginx access log privacy
 
-On the development branch after v0.10.1, the native site logs client address, time, method, normalized path, protocol,
+From v0.10.2, the native site logs client address, time, method, normalized path, protocol,
 status and response size. It omits query strings and Referer. This applies to
 new access entries for this site. Existing logs, nginx error logs, upstream
 proxies and other sites are unchanged. Treat logs as sensitive. Keep personal
@@ -332,10 +332,19 @@ without either marker.
 
 ```bash
 cd /opt/openestate-src/deploy/native
-sudo ./upgrade-native.sh --ref v0.10.1
+sudo ./upgrade-native.sh --ref v0.10.2
 ```
 
-**Always pass a release tag (like `v0.10.1`), never a branch name such as `master`.**
+**Build failures.** The upgrader loads its build helper from the source
+checkout at startup. An older checkout (including v0.10.1) can continue
+after a failed Prisma generation even if the target contains the fix.
+If you see a build error, check whether migration started before retrying.
+If it did, follow the rollback instructions with the original pre-upgrade
+backup. Keep that backup even if you run the upgrader again. With the
+updated helper, a failed build stops before migration and leaves the running
+release in place.
+
+**Always pass a release tag (like `v0.10.2`), never a branch name such as `master`.**
 An install whose upgrade script is older than v0.8.3 (every install upgrading to
 v0.8.3 for the first time) checks out the *local* copy of a branch with that name.
 That copy is usually weeks behind GitHub, so the script silently builds and installs
@@ -350,8 +359,9 @@ so check the date (`date`) after resuming or restoring one.
 **From v0.8.4 the script won't go backwards.** If you name a version older than
 the one running, or one that lacks database changes your install already has, it
 stops before backing up, building or changing anything, says why, and leaves the
-current version running. To go back, restore the backup taken before your last
-upgrade with `restore-native.sh`. After an upgrade, `check-foreign-keys.sh`
+current version running. To go back, return to the prior release and its matching pre-upgrade backup.
+See the rollback checklist in `docs/releases/v0.10.2-release-notes.md` in the source checkout.
+After an upgrade, `check-foreign-keys.sh`
 (in the same folder) lists any database links left unchecked because existing
 rows point at something that no longer exists; it only reads.
 
@@ -370,9 +380,9 @@ problems by company and leave the records unchanged.
   application offers no correction workflow, contact the maintainers before
   proceeding.
 
-The upgrade script takes an automatic backup first (same as `backup-native.sh`, unless
-you pass `--no-backup`), checks out the given tag/branch in the source
-checkout, builds a **new** versioned release without touching the one
+The upgrade script checks out the requested tag, verifies upgrade compatibility,
+and takes an automatic backup (same as `backup-native.sh`, unless you pass
+`--no-backup`). It builds a **new** versioned release without touching the one
 currently running, runs database migrations, then cuts over the
 `/opt/openestate/current` symlink and restarts the service. If the
 post-upgrade healthcheck fails, it automatically rolls the symlink back to
@@ -422,7 +432,14 @@ companies**. CRM logins, including super admins, have no access through the
 app. Never grant the web service sudo privileges or expose this page through
 nginx, a public port or a shared demo.
 
-Use only on a trusted, single-host native 0.10.0 installation. This requires
+The console shipped in v0.10.2 supports the exact versions 0.10.0, 0.10.1
+and 0.10.2 on a trusted, single-host native installation. A backup stays
+bound to its original installed version, release directory and configuration.
+The console in the **v0.10.1 tag** only accepts 0.10.0. On v0.10.1 use
+[command-line backups and recovery](#native-command-line-backups-and-recovery)
+before upgrading. A CSV ZIP cannot restore the database or uploads.
+
+The console requires
 Python 3.10+, the root-owned trusted source checkout and native scripts, the
 standard systemd unit, PostgreSQL tools and local postgres peer access.
 Use the installer defaults for the database, Redis, uploads and API port.

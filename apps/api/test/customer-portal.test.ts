@@ -4,7 +4,7 @@
  * visibility, and stored-artifact PDF downloads (content-hash stable).
  * Requires DATABASE_URL_TEST + DATABASE_URL_TEST_SYSTEM.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { Reflector } from '@nestjs/core';
 import { runWithTenant } from '@openestate/db';
@@ -272,7 +272,12 @@ describeIf('Phase 6 customer-portal (commit 2)', () => {
     // the co-applicant's. RLS still grants the co-applicant access via
     // generated_documents_portal_scope's booking_id-reachable branch;
     // PORTAL_SCOPED_MODELS must not re-deny it (Phase 6 decisions).
-    const doc = await documents.generateStatementPdf(fx.companyId, bookingId, fx.userId);
+    // IST midnight is still the previous UTC day. Keep database timers real.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-03-31T18:30:00Z'));
+    const doc = await documents.generateStatementPdf(fx.companyId, bookingId, fx.userId)
+      .finally(() => vi.useRealTimers());
+    expect(doc.originalName).toMatch(/-2026-04-01\.pdf$/);
     expect(doc.applicantId).toBe(primaryId);
 
     const downloaded = await asPortalApplicant(coApplicantId, () =>

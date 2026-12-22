@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requestList } from './request-list';
 
 export const updateCompanySchema = z
   .object({
@@ -25,9 +26,7 @@ export const updateCompanyConfigSchema = z
     labelOverrides: z
       .record(z.string().max(100), z.string().max(100))
       .optional(),
-    enabledModules: z
-      .array(z.enum(['presales', 'postsales', 'accounts', 'portal']))
-      .optional(),
+    enabledModules: requestList(z.enum(['presales', 'postsales', 'accounts', 'portal'])).optional(),
     currency: z.string().length(3).optional(),
     timezone: z.string().max(50).optional(),
     fyStartMonth: z.number().int().min(1).max(12).optional(),

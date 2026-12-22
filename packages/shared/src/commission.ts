@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requestList } from './request-list';
 import { percentOf } from './money';
 import { RECEIPT_MODE } from './finance';
 
@@ -107,12 +108,23 @@ export type CommissionSlabInput = z.infer<typeof commissionSlabInputSchema>;
  * duplicates. Fails at rule-save time, not accrual time (required change
  * #6b).
  */
-export const commissionMilestonesSchema = z
-  .array(z.number().int().min(1).max(100))
-  .min(1)
-  .refine((arr) => arr.every((v, i) => i === 0 || v > arr[i - 1]), {
-    message: 'Milestones must be strictly ascending integers in (0, 100] with no duplicates',
-  });
+export const commissionMilestonesSchema = z.preprocess(
+  (value, ctx) => {
+    // Strictly increasing whole percentages from 1 through 100 have at most
+    // 100 entries. Zod 3's array.max would still validate every element.
+    if (Array.isArray(value) && value.length > 100) {
+      ctx.addIssue({ code: 'too_big', type: 'array', maximum: 100, inclusive: true, fatal: true });
+      return z.NEVER;
+    }
+    return value;
+  },
+  z
+    .array(z.number().int().min(1).max(100))
+    .min(1)
+    .refine((arr) => arr.every((v, i) => i === 0 || v > arr[i - 1]), {
+      message: 'Milestones must be strictly ascending integers in (0, 100] with no duplicates',
+    }),
+);
 export type CommissionMilestones = z.infer<typeof commissionMilestonesSchema>;
 
 const commissionRuleBaseSchema = z
@@ -123,7 +135,7 @@ const commissionRuleBaseSchema = z
     flatPercent: z.coerce.number().min(0).max(100).optional(),
     flatPaise: paise().optional(),
     milestones: commissionMilestonesSchema.optional(),
-    slabs: z.array(commissionSlabInputSchema).optional(),
+    slabs: requestList(commissionSlabInputSchema).optional(),
   })
   .strict();
 

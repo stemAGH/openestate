@@ -159,7 +159,7 @@ const features: Array<{ icon: IconName; title: string; body: string; tone: strin
   { icon: 'plug', title: 'Extend without a fork', body: 'Plugins, webhooks, custom fields, and configurable terminology keep the core adaptable.', tone: 'orange' },
 ];
 
-const installCommand = `sudo git clone --branch v0.10.1 https://github.com/stemAGH/openestate.git /opt/openestate-src
+const installCommand = `sudo git clone --branch v0.10.2 https://github.com/stemAGH/openestate.git /opt/openestate-src
 cd /opt/openestate-src/deploy/native
 sudo ./install-native.sh --server-name crm.yourcompany.com`;
 
@@ -314,7 +314,7 @@ function App() {
         <section className="install-section section-pad" id="install">
           <div className="container install-layout">
             <SectionHeading eyebrow="Start here" title="A production path you can understand.">
-              Install v0.10.1 on your Ubuntu server after setting up Node.js, PostgreSQL, Redis, and nginx. The repository documents the setup, backups, upgrades, and first-login checklist.
+              Install v0.10.2 on your Ubuntu server after setting up Node.js, PostgreSQL, Redis, and nginx. The repository documents the setup, backups, upgrades, and first-login checklist.
             </SectionHeading>
             <div className="terminal-card">
               <div className="terminal-head"><span className="terminal-dots"><i /><i /><i /></span><span>openestate / deploy / native</span><span className="terminal-copy">bash</span></div>

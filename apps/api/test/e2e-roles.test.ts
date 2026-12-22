@@ -23,7 +23,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
-import { ZodValidationPipe } from 'nestjs-zod';
+import { ZodValidationPipe } from '../src/common/pipes/zod-validation.pipe';
 import * as argon2 from '@node-rs/argon2';
 import { ALL_PERMISSIONS, PERMISSIONS } from '@openestate/shared';
 import { makeClients, seedCompany, cleanupCompany, type CompanyFixture } from './helpers/postsales-harness';
@@ -138,6 +138,22 @@ describeIf('e2e PATCH /roles/:id: system-role permission grants', () => {
     }
     throw new Error(`Cookie ${name} not found in Set-Cookie headers`);
   }
+
+  it('rejects malformed permission lists with bounded, indexed diagnostics before changing grants', async () => {
+    const agent = request.agent(app.getHttpServer());
+    const login = await agent.post('/api/v1/auth/login').send({ email: adminEmail, password: STAFF_PASSWORD }).expect(200);
+    const auth = `Bearer ${login.body.accessToken}`;
+    const csrf = extractCookie(login.headers['set-cookie'], 'openestate_csrf');
+    const url = `/api/v1/roles/${systemRoleId}`;
+    const before = await agent.get(url).set('Authorization', auth).expect(200);
+    const invalid = await agent.patch(url).set('Authorization', auth).set('X-CSRF-Token', csrf)
+      .send({ permissionIds: [plcManageId, ...Array(128).fill('invalid')] }).expect(400);
+    expect(invalid.body.errors).toHaveLength(63);
+    expect(invalid.body.errors[0].path).toEqual(['permissionIds', 1]);
+    expect(invalid.body.message).toContain('permissionIds.1: Invalid uuid');
+    const after = await agent.get(url).set('Authorization', auth).expect(200);
+    expect(after.body.permissions).toEqual(before.body.permissions);
+  });
 
   it('grants a newly-synced permission to a system role, exactly as the real RoleForm request shape does', async () => {
     const agent = request.agent(app.getHttpServer());
