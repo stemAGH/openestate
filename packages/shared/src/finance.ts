@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { boundedIds } from './bounded-ids';
 
 // ── Enums (mirror the Prisma schema) ────────────────────────
 
@@ -222,7 +223,7 @@ export const createBookingSchema = z
   .object({
     unitId: z.string().uuid(),
     primaryApplicantId: z.string().uuid(),
-    coApplicantIds: z.array(z.string().uuid()).max(5).default([]),
+    coApplicantIds: boundedIds(5).default([]),
     bookingDate: isoDate(),
     /** Overrides the default (project location) place-of-supply at creation. */
     placeOfSupplyStateCode: z.string().length(2).optional(),

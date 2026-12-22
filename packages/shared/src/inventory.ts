@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { boundedIds } from './bounded-ids';
 import { AREA_UNITS } from './area';
 
 // ── Inventory Shape ─────────────────────────────────────────
@@ -216,7 +217,7 @@ export type UnitStatusTransitionDto = z.infer<typeof unitStatusTransitionSchema>
 
 export const changeRateSchema = z
   .object({
-    unitIds: z.array(z.string().uuid()).min(1).max(500),
+    unitIds: boundedIds(500, 1),
     ratePaise: z.coerce.bigint().min(0n),
     effectiveFrom: z.coerce.date(),
     reason: z.string().min(1).max(500),
