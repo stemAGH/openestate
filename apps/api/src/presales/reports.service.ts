@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PrismaClient } from '@openestate/db';
 import { SYSTEM_PRISMA } from '../database/database.module';
-import { computeAgeingBucket, AGEING_BUCKETS, maskAadhaarLike, type Clock } from '@openestate/shared';
+import { computeAgeingBucket, AGEING_BUCKETS, istDateInput, istDayBounds, maskAadhaarLike, type Clock } from '@openestate/shared';
 import { CLOCK } from '../common/clock.provider';
 import { TeamScopeService } from '../team-scope/team-scope.service';
 
@@ -48,49 +48,10 @@ export class ReportsService {
     };
   }
 
-  private startOfDay(d: Date): Date {
-    const x = new Date(d);
-    x.setHours(0, 0, 0, 0);
-    return x;
-  }
-
-  private endOfDay(d: Date): Date {
-    const x = new Date(d);
-    x.setHours(23, 59, 59, 999);
-    return x;
-  }
-
-  private startOfMonth(d: Date): Date {
-    return new Date(d.getFullYear(), d.getMonth(), 1);
-  }
-
-  private startOfWeek(d: Date): Date {
-    const x = new Date(d);
-    const day = x.getDay();
-    const diff = (day === 0 ? -6 : 1) - day; // Monday-start week
-    x.setDate(x.getDate() + diff);
-    x.setHours(0, 0, 0, 0);
-    return x;
-  }
-
-  /** Resolves a caller-supplied date range, falling back to a per-report default when neither bound was given. */
-  private resolveRange(
-    from: Date | undefined,
-    to: Date | undefined,
-    fallback: 'today' | 'week' | 'month' | 'all',
-  ): DateRange {
-    if (from || to) return { from, to };
-    const now = this.clock.now();
-    switch (fallback) {
-      case 'today':
-        return { from: this.startOfDay(now), to: this.endOfDay(now) };
-      case 'week':
-        return { from: this.startOfWeek(now), to: this.endOfDay(now) };
-      case 'month':
-        return { from: this.startOfMonth(now), to: this.endOfDay(now) };
-      case 'all':
-        return {};
-    }
+  private dailyRange(range: DateRange): DateRange {
+    if (range.from || range.to) return range;
+    const { startOfToday, endOfToday } = istDayBounds(this.clock.now());
+    return { from: startOfToday, to: endOfToday };
   }
 
   private dateFilter(range: DateRange): { gte?: Date; lte?: Date } | undefined {
@@ -147,7 +108,7 @@ export class ReportsService {
   // ── existing reports (upgraded: date range + optional project filter) ──
 
   async dailyInquiriesStaffWise(companyId: string, scope: ReportScope, range: DateRange, projectId?: string) {
-    const resolved = this.resolveRange(range.from, range.to, 'today');
+    const resolved = this.dailyRange(range);
     const createdAt = this.dateFilter(resolved);
 
     const inquiries = await this.systemPrisma.inquiry.findMany({
@@ -421,7 +382,7 @@ export class ReportsService {
     for (const i of inquiries as any[]) {
       const row: unknown[] = [
         i.id,
-        i.createdAt.toISOString().slice(0, 10),
+        istDateInput(i.createdAt),
         i.status,
         i.applicant?.name ?? '',
         i.applicant?.primaryPhone ?? '',
@@ -525,7 +486,7 @@ export class ReportsService {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     for (const r of rows as any[]) {
       yield [
-        r.changedAt.toISOString().slice(0, 10),
+        istDateInput(r.changedAt),
         r.inquiry.applicant?.name ?? '',
         r.changedBy?.name ?? 'Unknown',
         r.reason?.name ?? 'Unspecified',
@@ -570,7 +531,7 @@ export class ReportsService {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     for (const r of rows as any[]) {
       yield [
-        r.interactionAt.toISOString().slice(0, 10),
+        istDateInput(r.interactionAt),
         r.createdBy?.name ?? 'Unknown',
         r.inquiry.applicant?.name ?? '',
         r.inquiry.project?.name ?? '',
@@ -812,7 +773,7 @@ export class ReportsService {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     for (const d of dumps as any[]) {
       yield [
-        d.changedAt.toISOString().slice(0, 10),
+        istDateInput(d.changedAt),
         'DUMPED',
         d.inquiry.applicant?.name ?? '',
         d.changedBy?.name ?? 'Unknown',
@@ -823,7 +784,7 @@ export class ReportsService {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     for (const t of transfers as any[]) {
       yield [
-        t.createdAt.toISOString().slice(0, 10),
+        istDateInput(t.createdAt),
         'TRANSFERRED',
         t.inquiry.applicant?.name ?? '',
         t.fromUser?.name ?? 'Unknown',
@@ -838,7 +799,7 @@ export class ReportsService {
    * logged, distinct leads touched, stage changes made, dispositions set.
    */
   async dailyWorkReport(companyId: string, scope: ReportScope, range: DateRange) {
-    const resolved = this.resolveRange(range.from, range.to, 'today');
+    const resolved = this.dailyRange(range);
     const followUpAt = this.dateFilter(resolved);
     const historyAt = this.dateFilter(resolved);
 

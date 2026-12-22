@@ -188,7 +188,7 @@ describeIf('e2e /reports/presales: permissions, audit logging, and team scoping'
       data: { companyId: fx.companyId, applicantId: applicant.id, status: 'DUMPED' },
     });
     await systemPrisma.inquiryDispositionHistory.create({
-      data: { companyId: fx.companyId, inquiryId: inqForDump.id, toStatus: 'DUMPED', changedById: exporterId },
+      data: { companyId: fx.companyId, inquiryId: inqForDump.id, toStatus: 'DUMPED', changedById: exporterId, changedAt: new Date('2026-03-31T18:30:00Z') },
     });
 
     viewerSession = await login(viewerEmail);
@@ -264,6 +264,19 @@ describeIf('e2e /reports/presales: permissions, audit logging, and team scoping'
     const userIds = (res.body as Array<{ userId: string }>).map((r) => r.userId);
     expect(userIds).toContain(execUnderManagerId);
     expect(userIds).not.toContain(execOutsideId);
+  });
+
+  it('includes IST midnight on the selected day in CSV and keeps explicit instant bounds exact', async () => {
+    const { agent, token } = exporterSession;
+    const download = (from: string, to: string) =>
+      agent.get('/api/v1/reports/presales/dump-report').query({ format: 'csv', from, to })
+        .set('Authorization', `Bearer ${token}`).expect(200);
+    const day = await download('2026-04-01', '2026-04-01');
+    expect(day.text).toContain('2026-04-01,Report Applicant,');
+    const previous = await download('2026-03-31', '2026-03-31');
+    expect(previous.text).not.toContain('Report Applicant');
+    const exact = await download('2026-03-31T18:30:01Z', '2026-04-01T18:29:59Z');
+    expect(exact.text).not.toContain('Report Applicant');
   });
 
   it('dump-report streams real CSV with a header row and at least one data row', async () => {

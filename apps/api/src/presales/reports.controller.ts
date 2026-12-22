@@ -3,7 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request, Response } from 'express';
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
-import { isContactPhoneField, PERMISSIONS, reportDateRangeSchema } from '@openestate/shared';
+import { isContactPhoneField, istDayBounds, PERMISSIONS, reportDateRangeSchema } from '@openestate/shared';
 import type { JwtPayload } from '@openestate/shared';
 import { RequirePermissions } from '../auth/guards/permissions.guard';
 import { ReportsService, type ReportScope, type DateRange } from './reports.service';
@@ -16,8 +16,18 @@ import { maskStreamColumns, requireExport } from '../reports/export-gate';
 // method-direct-call test bypasses Nest's validation pipe entirely — only
 // a schema-level `.safeParse()` test actually proves a `.strict()` DTO
 // rejects what it should (Phase 5's soldUnits lesson, CLAUDE.md).
-export const reportQuerySchema = reportDateRangeSchema;
-export const reportQueryWithExecutiveSchema = reportDateRangeSchema.extend({
+// HTML date controls send calendar days. Keep timestamp API callers' exact instants.
+const calendarBound = (edge: 'startOfToday' | 'endOfToday') =>
+  z.preprocess((value) => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+    return istDayBounds(value)[edge];
+  }, z.coerce.date()).optional();
+
+export const reportQuerySchema = reportDateRangeSchema.extend({
+  from: calendarBound('startOfToday'),
+  to: calendarBound('endOfToday'),
+});
+export const reportQueryWithExecutiveSchema = reportQuerySchema.extend({
   executiveId: z.string().uuid().optional(),
 });
 export const reportFormatOnlySchema = z.object({ format: z.enum(['json', 'csv']).default('json') }).strict();
