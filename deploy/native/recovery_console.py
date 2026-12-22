@@ -263,7 +263,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def serve():
     recovery = Recovery()
-    healthy()
+    healthy(recovery.scope['version'])
     code = secrets.token_urlsafe(32)
     with HTTPServer(('127.0.0.1', 3947), Handler) as server:
         server.host = '127.0.0.1:3947'

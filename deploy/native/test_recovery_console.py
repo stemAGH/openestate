@@ -75,6 +75,15 @@ class ConsoleTest(unittest.TestCase):
                          'A\nB\nC' if changed else 'A\nB')
         self.assertEqual(self.file.read_text(), 'changed' if changed else 'original')
 
+    def test_startup_checks_exact_installed_version_before_listening(self):
+        with patch.object(rc, 'Recovery', return_value=self.console), \
+             patch.object(rc, 'healthy', side_effect=RuntimeError('wrong release')) as check, \
+             patch.object(rc, 'HTTPServer') as server:
+            with self.assertRaises(RuntimeError):
+                rc.serve()
+            check.assert_called_once_with('0.10.0')
+            server.assert_not_called()
+
     def test_current_patch_release_rejects_previous_release_backup(self):
         original = self.console.backup()
         (rc.CURRENT / 'api/package.json').write_text('{"version":"0.10.1"}')
