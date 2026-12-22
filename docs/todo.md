@@ -4,13 +4,13 @@ Cross-phase follow-ups that were consciously deferred, with the phase where
 they're expected to land. Each entry should say *what*, *why deferred*, and
 *what unblocks it*.
 
-## Customer phone visibility (merged, unreleased)
+## Customer phone visibility (v0.10.2)
 
 The per-user implementation supersedes the earlier proposal for a role permission
 that would expose full numbers directly in lists. Lists remain masked; eligible
 users can reveal a number on demand. Customer record details and supported CSV
 exports enforce the per-user policy. Phone number custom fields follow the same
-policy. See the draft [next release notes](releases/next-release-notes.md).
+policy. See the [v0.10.2 notes](releases/v0.10.2-release-notes.md).
 
 ## Follow-ups from the v0.10.0 functional sweep (2026-11-12), owner's ruling pending or planned
 
@@ -144,8 +144,7 @@ created get a "Create payment plan" panel on the installment schedule, and the
 upgrade prints how many there are. Found alongside it and fixed in the same
 change: nothing stopped two active bookings on one unit (unit status changes
 now lock the unit row; the upgrade also counts units with more than one active
-booking). See the CHANGELOG `[Unreleased]` entry and
-`docs/releases/next-release-notes.md`.
+booking). See the [v0.10.0 notes](releases/v0.10.0-release-notes.md).
 
 Still open from this work:
 - Broker assignment and the source-inquiry link stay separate calls after the

@@ -8,7 +8,7 @@ OpenEstate is AGPL-3.0 licensed. Install it natively on your own server —
 your own PostgreSQL and Redis, a systemd service, standard Linux paths —
 like you would Zabbix or Wazuh, not a stack of containers you don't control.
 
-**Latest release: [v0.10.1](https://github.com/stemAGH/openestate/releases/tag/v0.10.1).** This release adds a company data export (CSV ZIP), a live staff clock, and app version information in Settings. See the [changelog](CHANGELOG.md) for earlier releases and the [known gaps](docs/docs/features-and-usage.md#known-gaps-before-you-run-a-real-project-on-this) before onboarding a real project.
+**[OpenEstate v0.10.2](docs/releases/v0.10.2-release-notes.md)** adds staff phone visibility controls, an optional second phone field, India calendar fixes and safer native upgrades. See the [changelog](CHANGELOG.md) for earlier releases and the [known gaps](docs/docs/features-and-usage.md#known-gaps-before-you-run-a-real-project-on-this) before onboarding a real project.
 
 ## Why OpenEstate
 
@@ -30,6 +30,8 @@ like you would Zabbix or Wazuh, not a stack of containers you don't control.
 ## Quickstart
 
 ### Native install (Ubuntu — see "Verified on" below)
+
+Use the commands below once the [v0.10.2 tag](https://github.com/stemAGH/openestate/releases) is published. Until then, use the installation guide for the latest published release.
 
 **Step 1 — install the prerequisites.** OpenEstate connects to
 PostgreSQL, Redis and nginx that *you* own and manage; it never installs,
@@ -60,7 +62,7 @@ sudo apt-get install -y redis-server nginx
 not writable by a normal user.
 
 ```bash
-sudo git clone --branch v0.10.1 https://github.com/stemAGH/openestate.git /opt/openestate-src
+sudo git clone --branch v0.10.2 https://github.com/stemAGH/openestate.git /opt/openestate-src
 cd /opt/openestate-src/deploy/native
 sudo ./install-native.sh --server-name crm.yourcompany.com
 ```
@@ -81,14 +83,17 @@ first-login checklist, backups, upgrades, and troubleshooting.
 
 ### Upgrade an existing native install
 
-Read the [v0.10.1 release notes](https://github.com/stemAGH/openestate/releases/tag/v0.10.1) first. For a live server, verify that you can restore a backup before upgrading, and test the upgrade on a separate copy if possible. Run this on the OpenEstate server (use your actual source checkout path if different):
+Read the [v0.10.2 release notes](docs/releases/v0.10.2-release-notes.md) first. For a live server, verify that you can restore a backup before upgrading, and test the upgrade on a separate copy if possible. Run this on the OpenEstate server (use your actual source checkout path if different):
 
 ```bash
 cd /opt/openestate-src/deploy/native
-sudo ./upgrade-native.sh --ref v0.10.1
+sudo ./upgrade-native.sh --ref v0.10.2
 ```
 
-The upgrade takes a pre-upgrade backup by default. After it finishes, verify that you can sign in and open existing records and uploads. If you need to roll back, follow the [Installation Guide](docs/docs/installation.md) to restore the pre-upgrade backup rather than passing an older tag. A restore replaces data for every company, including changes made since the backup.
+Keep the previous application directory and the private pre-upgrade backup.
+On the first upgrade from v0.10.1 or earlier, follow the [nginx logging steps](docs/docs/installation.md#nginx-access-log-privacy).
+Check login, existing records and uploads. See the [rollback checklist](docs/releases/v0.10.2-release-notes.md#rollback)
+before restoring data for all companies.
 
 ### Reset a locked-out administrator's password
 

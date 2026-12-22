@@ -5,7 +5,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Release notes (draft): [next-release-notes.md](docs/releases/next-release-notes.md).
+## [0.10.2]
+
+[Release notes and recovery checklist](docs/releases/v0.10.2-release-notes.md)
 
 ### Added
 
@@ -30,6 +32,18 @@ Release notes (draft): [next-release-notes.md](docs/releases/next-release-notes.
 - Native staff password recovery accepts passwords beginning with a hyphen.
 - The native API build avoids competing pnpm launcher writes and verifies
   the deployed Prisma and tsx executables.
+- Staff edits wait for the account data. Booking and plan recovery disable
+  templates that have no milestones.
+- Presales report filters and CSVs include the full India day. Customer and
+  broker statements use the India issue date.
+- Native builds stop on failed steps and preserve the previous release's
+  compiled files. Operator backups check the exact release and wait for
+  service recovery. The v0.10.2 console accepts the v0.10.2 package.
+
+### Security
+
+- Updated HTTP, upload, image, browser and transitive dependencies. Booking
+  co-applicant and bulk rate ID limits now run before per-item validation.
 
 ## [0.10.1] - 2026-12-15
 
