@@ -541,7 +541,8 @@ jobs:
         working-directory: deploy/native
         run: |
           set -o pipefail
-          START=$(date +%s)
+          bash ../../scripts/ci/test-native-install-proof.sh
+          bash ../../scripts/ci/native-install-proof.sh before
           # Invoked exactly as the docs tell a real admin to run it (`sudo
           # ./install-native.sh`, NOT `sudo bash install-native.sh`) — a
           # `bash` prefix would exec the script as bash's file argument,
@@ -561,19 +562,7 @@ jobs:
           # (e.g. a future script losing +x again) fails CI instead of
           # being quietly bypassed by a `bash` wrapper.
           sudo ./install-native.sh 2>&1 | tee /tmp/install-native.log
-          END=$(date +%s)
-          DURATION=$((END - START))
-          echo "install-native.sh ran for ${DURATION}s"
-          # A genuine build (pnpm install alone is 30-60s, the full
-          # multi-package build several minutes more) can never
-          # legitimately finish in under a minute. Catches a false-0
-          # exit code the same class of masking bug this step already
-          # hit once, even if some future change reintroduces it a
-          # different way.
-          if [ "$DURATION" -lt 60 ]; then
-            echo "::error::install-native.sh reported success in only ${DURATION}s — too fast to be a real build+install, treating as a failure regardless of exit code"
-            exit 1
-          fi
+          curl -fsS http://localhost/api/v1/health | bash ../../scripts/ci/native-install-proof.sh after
 
       - name: Show install-native.sh output on failure
         if: failure()
