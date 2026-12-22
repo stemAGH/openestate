@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { formatInr } from '@openestate/shared';
 import { api } from '../../lib/api';
 import PlanInstallmentsEditor, { planMatchesTotal, type InstallmentRow } from './PlanInstallmentsEditor';
+import PlanTemplateOptions, { usePlanTemplates } from './PlanTemplateOptions';
 
 /**
  * For a booking with no payment plan (left by the old two-step booking, or
@@ -28,12 +29,9 @@ export default function CreatePlanPanel({
   const total = BigInt(agreedPricePaise);
   const dueDefault = bookingDate.slice(0, 10);
 
-  const { data: templates } = useQuery<{ data: Array<{ id: string; name: string }> }>({
-    queryKey: ['payment-plan-templates'],
-    queryFn: () => api('/masters/payment-plan-templates?limit=100'),
-  });
+  const { templates, usable } = usePlanTemplates(templateId);
 
-  const valid = mode === 'template' ? !!templateId : planMatchesTotal(rows, total);
+  const valid = mode === 'template' ? usable : planMatchesTotal(rows, total);
 
   async function create() {
     setSaving(true);
@@ -64,11 +62,11 @@ export default function CreatePlanPanel({
       </p>
       <div className="mt-3 flex gap-4 text-sm">
         <label className="flex items-center gap-1.5">
-          <input type="radio" checked={mode === 'custom'} onChange={() => setMode('custom')} />
+          <input type="radio" checked={mode === 'custom'} onChange={() => { setError(''); setMode('custom'); }} />
           Custom schedule
         </label>
         <label className="flex items-center gap-1.5">
-          <input type="radio" checked={mode === 'template'} onChange={() => setMode('template')} />
+          <input type="radio" checked={mode === 'template'} onChange={() => { setError(''); setMode('template'); }} />
           From template
         </label>
       </div>
@@ -76,15 +74,10 @@ export default function CreatePlanPanel({
         <select
           aria-label="Payment plan template"
           value={templateId}
-          onChange={(e) => setTemplateId(e.target.value)}
+          onChange={(e) => { setError(''); setTemplateId(e.target.value); }}
           className="mt-3 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
         >
-          <option value="">Select a template</option>
-          {templates?.data?.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
+          <PlanTemplateOptions templates={templates} />
         </select>
       ) : (
         <PlanInstallmentsEditor rows={rows} onChange={setRows} totalPaise={total} defaultDueDate={dueDefault} />
