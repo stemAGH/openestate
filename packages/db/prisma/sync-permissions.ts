@@ -92,9 +92,11 @@ export async function syncPermissions(client: PrismaClient = prisma): Promise<nu
  */
 export async function syncSuperAdminPermissions(
   client: PrismaClient = prisma,
+  // Match syncLeadStages: tests isolate their own fixture, upgrades scan all companies.
+  scope: { companyId?: string } = {},
 ): Promise<{ granted: number; skipped: number }> {
   const roles = await client.role.findMany({
-    where: { slug: SYSTEM_ROLES.SUPER_ADMIN },
+    where: { slug: SYSTEM_ROLES.SUPER_ADMIN, ...(scope.companyId ? { companyId: scope.companyId } : {}) },
     select: { id: true, companyId: true },
   });
   if (roles.length === 0) return { granted: 0, skipped: 0 };
