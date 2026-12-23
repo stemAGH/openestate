@@ -1,3 +1,4 @@
+import StemaghCredit from '../components/StemaghCredit';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -114,6 +115,9 @@ export default function Login() {
           >
             Customer or broker? Go to the portal
           </a>
+        </div>
+        <div className="mt-4 text-center">
+          <StemaghCredit />
         </div>
       </div>
     </div>

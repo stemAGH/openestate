@@ -5,6 +5,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- A discrete Made by StemAGH website link on staff and portal sign-in screens
+  and signed-in layouts. No external resources are loaded by the credit.
+
 ## [0.10.2]
 
 [Release notes and recovery checklist](docs/releases/v0.10.2-release-notes.md)

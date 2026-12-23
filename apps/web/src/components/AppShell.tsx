@@ -7,6 +7,7 @@ import { PERMISSIONS } from '@openestate/shared';
 import { ChevronRight, Menu } from 'lucide-react';
 import { IconButton } from '../ui';
 import DigitalClock from './DigitalClock';
+import StemaghCredit from './StemaghCredit';
 
 interface NavLeaf {
   label: string;
@@ -304,6 +305,9 @@ export default function AppShell() {
           >
             Sign out
           </button>
+          <div className="mt-2 px-3">
+            <StemaghCredit />
+          </div>
         </div>
       </aside>
 
