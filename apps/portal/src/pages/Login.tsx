@@ -1,3 +1,4 @@
+import StemaghCredit from '../components/StemaghCredit';
 import { useState } from 'react';
 import { Navigate, Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -165,6 +166,9 @@ export default function Login() {
               </a>
             </>
           )}
+        </div>
+        <div className="mt-4 text-center">
+          <StemaghCredit />
         </div>
       </div>
     </div>

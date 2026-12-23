@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useBranding } from '../lib/branding';
+import StemaghCredit from './StemaghCredit';
 
 const CUSTOMER_TABS = [
   { to: '/profile', label: 'Profile', icon: '👤' },
@@ -60,6 +61,9 @@ export default function AppShell() {
 
       <main className="flex-1 w-full max-w-lg mx-auto px-4 py-4 pb-20">
         <Outlet />
+        <footer className="mt-6 text-center">
+          <StemaghCredit />
+        </footer>
       </main>
 
       <nav className="fixed bottom-0 inset-x-0 z-10 bg-white border-t border-slate-200">
