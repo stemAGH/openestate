@@ -239,7 +239,7 @@ describeIf('e2e master/admin-entity creation: real HTTP through the full guard p
   beforeAll(async () => {
     app = await bootstrapApp();
     ({ systemPrisma } = makeClients());
-    fx = await seedCompany(systemPrisma);
+    fx = await seedCompany(systemPrisma, { historicalGst: true });
 
     for (const key of ALL_PERMISSIONS) {
       await systemPrisma.permission.upsert({ where: { key }, update: {}, create: { key } });
@@ -510,7 +510,7 @@ describeIf('e2e master/admin-entity creation: real HTTP through the full guard p
     // other test case/describe block in this file. A real fresh install
     // has none of that baggage — this test's isolation is what makes it
     // an honest proxy for one.
-    const rtCompany = await seedCompany(systemPrisma);
+    const rtCompany = await seedCompany(systemPrisma, { historicalGst: true });
     const rtRole = await systemPrisma.role.create({
       data: { companyId: rtCompany.companyId, name: 'RT Admin', slug: `rt-admin-${TAG}`, isSystem: true },
     });

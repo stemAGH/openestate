@@ -108,7 +108,7 @@ const rnd = () => Math.random().toString(36).slice(2, 8);
 export async function seedCompany(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   systemPrisma: any,
-  opts: { gstStateCode?: string; placeStateCode?: string; bounceChargePaise?: bigint } = {},
+  opts: { gstStateCode?: string; placeStateCode?: string; bounceChargePaise?: bigint; historicalGst?: boolean } = {},
 ): Promise<CompanyFixture> {
   const tag = `${Date.now()}-${seq++}-${rnd()}`;
   const company = await systemPrisma.company.create({ data: { name: `Fin ${tag}`, slug: `fin-${tag}` } });
@@ -139,20 +139,15 @@ export async function seedCompany(
   const floor = await systemPrisma.floor.create({
     data: { companyId: company.id, towerId: tower.id, name: 'F1', floorNumber: 1 },
   });
-  // A CLOSED, clearly-historical date range — not open-ended. GstRateService
-  // .create()'s overlap check treats an effectiveTo: null row as overlapping
-  // ANY future date range unconditionally (found the hard way:
-  // e2e-master-creation.test.ts's real POST /masters/gst-rates for
-  // 2026-01-01..2026-12-31 400'd against an open-ended default here). Every
-  // real booking fixture in this suite uses a 2026 bookingDate, so a range
-  // safely in the past never collides with anything a test creates for real.
+  // Booking tests need an effective rate. Master-creation tests opt into
+  // an expired fixture to leave their own date ranges unoccupied.
   const gstRate = await systemPrisma.gstRate.create({
     data: {
       companyId: company.id,
       rate: 0,
       description: 'No GST (test default)',
       effectiveFrom: new Date('2019-04-01'),
-      effectiveTo: new Date('2019-04-02'),
+      effectiveTo: opts.historicalGst ? new Date('2019-04-02') : null,
     },
   });
   return {
