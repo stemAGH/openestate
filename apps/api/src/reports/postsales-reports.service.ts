@@ -7,7 +7,7 @@ import { LedgerService } from '../postsales/ledger.service';
 
 export interface ReportScope {
   /**
-   * `null` = admin-tier caller, no restriction. A finite array restricts
+   * `null` = all creators within the current company. A finite array restricts
    * to bookings created by one of these user ids — the caller's own id
    * plus their full reporting subtree
    * (`TeamScopeService.getVisibleUserIds`).

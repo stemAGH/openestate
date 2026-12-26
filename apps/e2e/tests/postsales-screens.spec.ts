@@ -108,6 +108,8 @@ test('Dues: accounts asks for projects only with the permission (no refused requ
   await signInAs(page, 'accounts');
   await page.goto('/postsales/dues');
   await expect(page.getByRole('heading', { name: 'Dues Dashboard' })).toBeVisible();
+  // This booking belongs to the admin who created it, outside Accounts' subtree.
+  await expect(page.getByText('15-09-2026')).toBeVisible();
   await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
   expect(bad.filter((b) => !b.includes('/dashboard') && !b.includes('/my-day'))).toEqual([]);
   await expect(page.locator('main select', { hasText: 'All projects' })).toHaveCount(0);
