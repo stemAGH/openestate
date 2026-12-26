@@ -1,3 +1,6 @@
+// Other AppModule tests start workers on the same interest queue. Run this job
+// in the serial suite so only this app can consume it, including during teardown.
+import './setup-bigint-json';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
