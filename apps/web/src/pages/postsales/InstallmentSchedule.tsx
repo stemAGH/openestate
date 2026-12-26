@@ -1,3 +1,4 @@
+import BookingMilestone from './BookingMilestone';
 import { useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -171,6 +172,7 @@ export default function InstallmentSchedule() {
         )}
       </div>
 
+      {booking && <p className="mt-2 text-sm">{booking.bookingNumber} · {booking.status}</p>}
       {active && (
         <div className="mt-2 flex gap-6 text-sm text-slate-600">
           <span>Plan: <strong>{active.name}</strong> (v{active.version})</span>
@@ -186,6 +188,11 @@ export default function InstallmentSchedule() {
           interestFromDate={booking.interestFromDate}
           attachedInterestRule={booking.attachedInterestRule}
         />
+      )}
+
+      {booking && bookingId && (
+        <BookingMilestone key={bookingId + booking.status} bookingId={bookingId}
+          bookingNumber={booking.bookingNumber} status={booking.status} />
       )}
 
       {followUpError && (

@@ -59,8 +59,6 @@ test.beforeAll(async ({ playwright }) => {
     plan: { mode: 'custom', name: 'Custom Plan', installments: [{ label: 'All', dueDate: '2028-03-31', amountPaise: quote2.agreedPricePaise }] },
   });
   ids.registered = booked2.booking.id;
-  await call('post', `/bookings/${ids.registered}/allot`, { date: '2026-09-02' });
-  await call('post', `/bookings/${ids.registered}/register`, { date: '2026-09-03' });
   await api.dispose();
 });
 
@@ -78,6 +76,19 @@ function refused(page: Page) {
   });
   return out;
 }
+
+test('Allotment and registration require review and persist the updated booking status', async ({ page }) => {
+  await signInAs(page, 'company_admin');
+  await page.goto('/postsales/bookings/' + ids.registered + '/installments');
+  for (const [action, date] of [['allotment', '2026-09-02'], ['registration', '2026-09-03']]) {
+    await page.getByLabel(new RegExp(action + ' date', 'i')).fill(date);
+    await page.getByRole('button', { name: 'Review ' + action }).click();
+    await page.getByRole('button', { name: 'Confirm ' + action }).click();
+  }
+  await expect(page.getByRole('button', { name: 'Confirm registration' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText(/REGISTERED/).first()).toBeVisible();
+});
 
 test('Applicant 360: each booking links to its installment schedule; dates read DD-MM-YYYY', async ({ page }) => {
   await signInAs(page, 'super_admin');
