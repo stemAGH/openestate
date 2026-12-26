@@ -97,6 +97,8 @@ interface UnitChargeRow {
 }
 
 interface GstRateRow {
+  effectiveFrom: string;
+  effectiveTo: string | null;
   id: string;
   rate: string;
   description: string;
@@ -399,7 +401,15 @@ export default function BookingWizard() {
     queryKey: ['gst-rates-all'],
     queryFn: () => api('/masters/gst-rates?limit=100'),
   });
-  const activeGstRates = (gstRates?.data ?? []).filter((r) => r.isActive);
+  const activeGstRates = (gstRates?.data ?? []).filter((r) =>
+    r.isActive && r.effectiveFrom.slice(0, 10) <= draft.bookingDate &&
+    (!r.effectiveTo || draft.bookingDate <= r.effectiveTo.slice(0, 10)));
+  const selectedRateValid = activeGstRates.some(r => r.id === draft.gstRateId);
+  useEffect(() => {
+    if (draft.bookingDate && gstRates && draft.gstRateId && !selectedRateValid) {
+      setDraft(d => ({ ...d, gstRateId: undefined }));
+    }
+  }, [gstRates, draft.bookingDate, draft.gstRateId, selectedRateValid]);
 
   // Never guess a rate — except when there is only one active option, in
   // which case there is nothing to guess: it's the only choice, and
@@ -408,7 +418,7 @@ export default function BookingWizard() {
     if (!draft.gstRateId && activeGstRates.length === 1) {
       setDraft((d) => (d.gstRateId ? d : { ...d, gstRateId: activeGstRates[0].id }));
     }
-  }, [activeGstRates.length]);
+  }, [activeGstRates.length, draft.gstRateId, draft.bookingDate]);
 
   // The cost lines a booking of this unit gets; the quote prices them on the
   // server (GST per line), and the booking itself recalculates.
@@ -423,11 +433,11 @@ export default function BookingWizard() {
     })),
   ];
   const quoteReady =
-    !!draft.unitId && !!draft.basePricePaise && !!draft.gstRateId && unitPlcs !== undefined && unitCharges !== undefined;
+    !!draft.unitId && !!draft.basePricePaise && selectedRateValid && unitPlcs !== undefined && unitCharges !== undefined;
   const { data: quote, error: quoteError } = useQuery<BookingQuote>({
-    queryKey: ['booking-quote', draft.unitId, JSON.stringify(costLines)],
+    queryKey: ['booking-quote', draft.unitId, draft.bookingDate, JSON.stringify(costLines)],
     queryFn: ({ signal }) =>
-      api('/bookings/quote', { method: 'POST', body: JSON.stringify({ unitId: draft.unitId, costLines }), signal }),
+      api('/bookings/quote', { method: 'POST', body: JSON.stringify({ unitId: draft.unitId, bookingDate: draft.bookingDate, costLines }), signal }),
     enabled: quoteReady && draft.step >= 3,
     retry: false,
   });

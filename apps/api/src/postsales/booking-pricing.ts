@@ -16,7 +16,7 @@ export async function priceCostLines(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   unit: { project: { areaLocation?: { stateCode?: string | null } | null } } & Record<string, any>,
   config: { gstStateCode?: string | null } | null,
-  dto: Pick<CreateBookingDto, 'placeOfSupplyStateCode' | 'costLines'>,
+  dto: Pick<CreateBookingDto, 'placeOfSupplyStateCode' | 'costLines'> & { bookingDate?: Date },
 ) {
         // Place of supply: explicit override, else the property's area-location
         // state code (IGST Act §12(3)(a) — location of the immovable property).
@@ -81,6 +81,13 @@ export async function priceCostLines(
           {
             const gr = await tx.gstRate.findFirst({ where: { id: effectiveGstRateId, companyId } });
             if (!gr) throw new NotFoundException(`GST rate ${effectiveGstRateId} not found`);
+            // Compare the calendar date persisted in the booking's DATE column.
+            // GST masters treat both ends of the effective interval as inclusive.
+            const day = dto.bookingDate?.toISOString().slice(0, 10);
+            if (day && (day < gr.effectiveFrom.toISOString().slice(0, 10) ||
+                (gr.effectiveTo && day > gr.effectiveTo.toISOString().slice(0, 10)))) {
+              throw new BadRequestException(`GST rate for "${line.label}" is not effective on the booking date`);
+            }
             ratePercent = Number(gr.rate);
           }
           const gst = computeCostLineGst(line.baseAmountPaise, ratePercent, intraState);

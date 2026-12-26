@@ -91,7 +91,7 @@ function fakeTx(sc: Scenario) {
       findFirst: async (args: { where: { id: string; companyId: string } }) => {
         calls.push(['gstRate.findFirst', args]);
         const r = rates.get(args.where.id);
-        return r === undefined || args.where.companyId !== COMPANY ? null : { id: args.where.id, rate: new Prisma.Decimal(r) };
+        return r === undefined || args.where.companyId !== COMPANY ? null : { id: args.where.id, rate: new Prisma.Decimal(r), effectiveFrom: new Date('2019-04-01'), effectiveTo: null };
       },
     },
   };
