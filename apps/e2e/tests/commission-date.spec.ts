@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { seedE2eFixture } from '../fixtures/seed';
+import { seedVisualFixture } from '../fixtures/visual';
 import { login, controlAfterLabel } from '../fixtures/actions';
 import { API_URL, DATABASE_URL_SYSTEM } from '../playwright.config';
 
 test('broker payment defaults to the IST day and records the confirmed date', async ({ page, playwright }) => {
-  const fixture = await seedE2eFixture(DATABASE_URL_SYSTEM);
+  const fixture = await seedVisualFixture(DATABASE_URL_SYSTEM);
   const api = await playwright.request.newContext({ baseURL: API_URL });
   const res = await api.post('/api/v1/auth/login', { data: { email: fixture.adminEmail, password: fixture.adminPassword } });
   expect(res.ok()).toBe(true);
@@ -30,11 +30,22 @@ test('broker payment defaults to the IST day and records the confirmed date', as
   await call('post', `/brokers/${brokerId}/commission-rules`, { brokerId, commissionType: 'FLAT_PERCENT', flatPercent: 2 });
   await call('post', `/bookings/${booked.booking.id}/broker`, { brokerId });
   await call('post', `/bookings/${booked.booking.id}/commission/accrue`, {});
+  const deniedLogin = await api.post('/api/v1/auth/login', { data: { email: fixture.roleUsers!.sales_executive, password: fixture.adminPassword } });
+  expect(deniedLogin.ok()).toBe(true);
+  const refused = await api.get('/api/v1/commission-payments/brokers', {
+    headers: { Authorization: 'Bearer ' + (await deniedLogin.json()).accessToken },
+  });
+  expect(refused.status()).toBe(403);
   await api.dispose();
 
-  await login(page, fixture);
+  await login(page, { ...fixture, adminEmail: fixture.roleUsers!.accounts });
   await page.clock.setFixedTime(new Date('2026-12-31T18:30:00Z'));
-  await page.goto(`/postsales/brokers/${brokerId}`);
+  await page.getByRole('button', { name: 'Brokers', exact: true }).click();
+  const lookup = page.waitForResponse(r => r.url().endsWith('/commission-payments/brokers'));
+  await page.getByRole('link', { name: 'Commission payments' }).click();
+  expect(await (await lookup).json()).toEqual([{ id: brokerId, name: 'Commission Broker' }]);
+  await page.getByRole('combobox', { name: 'Broker', exact: true }).selectOption(brokerId);
+  await expect(page.getByText('Bank Details', { exact: true })).toHaveCount(0);
   await controlAfterLabel(page, 'Request payment (₹)').fill('100');
   await page.getByRole('button', { name: 'Request', exact: true }).click();
   await page.getByRole('button', { name: 'Approve', exact: true }).click();

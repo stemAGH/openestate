@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
+import { z } from 'zod';
+import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { createZodDto } from 'nestjs-zod';
@@ -8,6 +9,7 @@ import { RequirePermissions } from '../auth/guards/permissions.guard';
 import { CommissionPaymentService } from './commission-payment.service';
 import { CommissionService } from './commission.service';
 
+class BrokerListQuery extends createZodDto(z.object({}).strict()) {}
 class RequestCommissionPaymentDto extends createZodDto(requestCommissionPaymentSchema) {}
 class PayCommissionPaymentDto extends createZodDto(payCommissionPaymentSchema) {}
 
@@ -49,6 +51,13 @@ export class CommissionPaymentController {
   pay(@Param('id') id: string, @Body() dto: PayCommissionPaymentDto, @Req() req: Request) {
     const u = req.user as JwtPayload;
     return this.payments.pay(u.companyId, id, dto, u.sub);
+  }
+
+  @Get('brokers')
+  @RequirePermissions(PERMISSIONS.ACCOUNTS_COMMISSION_READ)
+  @ApiOperation({ summary: 'Broker names for the company commission ledger' })
+  brokers(@Query() _query: BrokerListQuery, @Req() req: Request) {
+    return this.payments.listBrokers((req.user as JwtPayload).companyId);
   }
 
   @Get('brokers/:brokerId/balance')

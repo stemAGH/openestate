@@ -52,6 +52,14 @@ export class CommissionPaymentService {
     private readonly notifications: NotificationService,
   ) {}
 
+  async listBrokers(companyId: string) {
+    return this.systemPrisma.broker.findMany({
+      where: { companyId, ledgerEntries: { some: { companyId } } },
+      select: { id: true, name: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
+  }
+
   async history(companyId: string, brokerId: string) {
     return this.systemPrisma.commissionPayment.findMany({
       where: { companyId, brokerId },
