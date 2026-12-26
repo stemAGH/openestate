@@ -1,3 +1,4 @@
+import Bookings from "./pages/postsales/Bookings";
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { PERMISSIONS } from '@openestate/shared';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -68,6 +69,7 @@ export default function App() {
             <Route path="admin/webhooks" element={<RequirePermission perm={PERMISSIONS.ADMIN_WEBHOOK_READ}><WebhooksPage /></RequirePermission>} />
             <Route path="admin/lead-api-keys" element={<RequirePermission perm={PERMISSIONS.ADMIN_LEAD_API_KEY_READ}><LeadApiKeysPage /></RequirePermission>} />
 
+            <Route path="postsales/bookings" element={<RequirePermission perm={PERMISSIONS.POSTSALES_BOOKING_READ}><Bookings /></RequirePermission>} />
             <Route path="postsales/bookings/new" element={<RequirePermission perm={PERMISSIONS.POSTSALES_BOOKING_CREATE}><BookingWizard /></RequirePermission>} />
             <Route path="postsales/bookings/:bookingId/installments" element={<RequirePermission perm={PERMISSIONS.POSTSALES_BOOKING_READ}><InstallmentSchedule /></RequirePermission>} />
             <Route path="postsales/receipts/new" element={<RequirePermission perm={PERMISSIONS.POSTSALES_RECEIPT_CREATE}><ReceiptEntry /></RequirePermission>} />

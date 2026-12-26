@@ -144,6 +144,11 @@ describeIf('e2e POST /bookings — base-line GST rate validation', () => {
     return (res.body.applicant ?? res.body).id as string;
   }
 
+  it("does not grant the booking list to a caller with create but no read", async () => {
+    const { agent, token } = await login();
+    await agent.get("/api/v1/bookings").set({ Authorization: "Bearer " + token }).expect(403);
+  });
+
   it('rejects a booking whose base line has no GST rate, with a message pointing at the base line first', async () => {
     const { agent, csrf, token } = await login();
     const auth = { Authorization: `Bearer ${token}`, 'X-CSRF-Token': csrf };
