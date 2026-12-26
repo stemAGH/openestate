@@ -133,21 +133,28 @@ describeIf('Dispatch module (BullMQ)', () => {
     expect(failed.status).toBe(DISPATCH_STATUS.FAILED);
     expect(failed.errorMessage).toBeTruthy();
 
-    const attempt = await failDispatchSvc.retry(fx.companyId, dispatch.id, fx.userId);
-    expect(attempt.id).not.toBe(dispatch.id);
-    expect(attempt.attemptOfDispatchId).toBe(dispatch.id);
-    expect(attempt.status).toBe(DISPATCH_STATUS.QUEUED);
+    // Keep the new attempt QUEUED while checking the non-FAILED guard.
+    // Otherwise the simulated outage can finish this retry before the assertion.
+    await failWorker.pause();
+    try {
+      const attempt = await failDispatchSvc.retry(fx.companyId, dispatch.id, fx.userId);
+      expect(attempt.id).not.toBe(dispatch.id);
+      expect(attempt.attemptOfDispatchId).toBe(dispatch.id);
+      expect(attempt.status).toBe(DISPATCH_STATUS.QUEUED);
 
-    // The original attempt is never mutated back to QUEUED — a fresh row carries the retry.
-    const originalAfterRetry = await systemPrisma.documentDispatch.findUnique({ where: { id: dispatch.id } });
-    expect(originalAfterRetry.status).toBe(DISPATCH_STATUS.FAILED);
+      // The original attempt is never mutated back to QUEUED — a fresh row carries the retry.
+      const originalAfterRetry = await systemPrisma.documentDispatch.findUnique({ where: { id: dispatch.id } });
+      expect(originalAfterRetry.status).toBe(DISPATCH_STATUS.FAILED);
 
-    const history = await failDispatchSvc.historyForApplicant(fx.companyId, applicantId);
-    const historyIds = history.map((h: { id: string }) => h.id);
-    expect(historyIds).toContain(dispatch.id);
-    expect(historyIds).toContain(attempt.id);
+      const history = await failDispatchSvc.historyForApplicant(fx.companyId, applicantId);
+      const historyIds = history.map((h: { id: string }) => h.id);
+      expect(historyIds).toContain(dispatch.id);
+      expect(historyIds).toContain(attempt.id);
 
-    // Retrying a non-FAILED dispatch (the fresh QUEUED attempt) is rejected.
-    await expect(failDispatchSvc.retry(fx.companyId, attempt.id, fx.userId)).rejects.toThrow();
+      // Retrying a non-FAILED dispatch (the fresh QUEUED attempt) is rejected.
+      await expect(failDispatchSvc.retry(fx.companyId, attempt.id, fx.userId)).rejects.toThrow();
+    } finally {
+      failWorker.resume();
+    }
   });
 });
