@@ -9,6 +9,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { Request } from 'express';
 import { createReceiptSchema, SYSTEM_CLOCK, type JwtPayload } from '@openestate/shared';
+import { ReceiptPayerController, payerSearchSchema } from '../src/postsales/receipt-payer.controller';
+import { ReceiptPayerService } from '../src/postsales/receipt-payer.service';
 import { ReceiptController } from '../src/postsales/receipt.controller';
 import {
   makeClients,
@@ -44,7 +46,7 @@ describeIf('Receipt entry via the API controller', () => {
   beforeAll(async () => {
     ({ tenantPrisma, systemPrisma } = makeClients());
     svc = buildServices(tenantPrisma, systemPrisma, SYSTEM_CLOCK);
-    controller = new ReceiptController(svc.receipts);
+    controller = new ReceiptController(svc.receipts, systemPrisma);
     fx = await seedCompany(systemPrisma);
   });
 
@@ -70,6 +72,31 @@ describeIf('Receipt entry via the API controller', () => {
     );
     return { booking, installment: plan.installments[0] };
   }
+
+  it('returns only minimal masked primary payers in the requesting company', async () => {
+    const { booking } = await bookedWithPlan(L(100000));
+    const other = await seedCompany(systemPrisma);
+    try {
+      const row = await systemPrisma.applicant.findUniqueOrThrow({ where: { id: booking.primaryApplicantId } });
+      const payers = new ReceiptPayerController(new ReceiptPayerService(tenantPrisma));
+      const lookup = (search: string, companyId = fx.companyId) =>
+        payers.searchPayers({ search }, fakeRequest(companyId, fx.userId));
+      const result = await lookup(row.primaryPhone);
+      expect(result).toEqual([{
+        id: row.id, name: row.name, primaryPhone: '••••••' + row.primaryPhone.slice(-4),
+        bookings: [{ id: booking.id, bookingNumber: booking.bookingNumber, unit: { number: expect.any(String) } }],
+      }]);
+      expect(await lookup(row.primaryPhone.slice(-4))).toEqual(result);
+      expect(await lookup(row.name)).toEqual(result);
+      expect(await lookup(row.primaryPhone.slice(0, 7))).toEqual([]);
+      expect(await lookup(row.primaryPhone, other.companyId)).toEqual([]);
+      const unbooked = await makeApplicant(systemPrisma, fx.companyId);
+      const prospect = await systemPrisma.applicant.findUniqueOrThrow({ where: { id: unbooked } });
+      expect(await lookup(prospect.primaryPhone)).toEqual([]);
+    } finally {
+      await cleanupCompany(systemPrisma, other.companyId);
+    }
+  });
 
   it('matches the service-created receipt in receiptNumber format and resulting ledger row', async () => {
     const viaControllerBooking = await bookedWithPlan(L(10_00_000));
@@ -119,4 +146,10 @@ describeIf('Receipt entry via the API controller', () => {
     const balanceViaController = await svc.ledger.balance(fx.companyId, viaControllerBooking.booking.id);
     expect(balanceViaController).toBe(L(6_00_000)); // 10L charge - 4L receipted
   });
+});
+
+it('rejects short searches, wildcard patterns and attempts to override company scope', () => {
+  for (const value of [{ search: ' xx ' }, { search: '%%%' }, { search: 'Buyer', companyId: 'other' }]) {
+    expect(payerSearchSchema.safeParse(value).success).toBe(false);
+  }
 });

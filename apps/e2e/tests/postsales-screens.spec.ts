@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFixture } from '../fixtures/state';
-import { login } from '../fixtures/actions';
+import { controlAfterLabel, login } from '../fixtures/actions';
 import { API_URL } from '../playwright.config';
 
 /**
@@ -188,4 +188,37 @@ test('Cancel Booking asks first and says what will be posted; "Keep booking" cha
   await page.getByRole('alertdialog').getByRole('button', { name: 'Yes, cancel booking' }).click();
   await expect(page.getByText('This booking has been cancelled.')).toBeVisible();
   expect(posted).toHaveLength(1);
+});
+
+test('Accounts can find a masked payer and save a receipt without applicant access', async ({ page }) => {
+  await signInAs(page, 'accounts');
+  await page.goto('/postsales/receipts/new');
+  const bad = refused(page);
+  const lookup = page.waitForResponse(r => r.url().endsWith('/receipts/payers/search'));
+  await controlAfterLabel(page, 'Applicant phone / name').fill('Sweep Buyer');
+  const rows = await (await lookup).json();
+  expect(rows).toHaveLength(1);
+  expect(JSON.stringify(rows)).not.toContain('9811155501');
+  await page.getByText('Sweep Buyer — ••••••5501').click();
+  await expect(page.locator('a[href*="/postsales/applicants/"]')).toHaveCount(0);
+  await controlAfterLabel(page, 'Booking').selectOption(ids.registered!);
+  await expect(page.getByText('All', { exact: true })).toBeVisible();
+  await controlAfterLabel(page, 'Gross amount received (₹)').fill('100');
+  await page.getByRole('button', { name: 'Auto-fill oldest-dues-first' }).click();
+  await page.getByRole('button', { name: 'Save & Print Receipt' }).click();
+  await expect(page.getByText(/Receipt RCP.*saved/)).toBeVisible();
+  expect(bad).toEqual([]);
+});
+
+test('Presales read access alone cannot search receipt payers', async ({ request }) => {
+  const loginResponse = await request.post(API_URL + '/api/v1/auth/login', {
+    data: { email: fixture.roleUsers!.sales_executive, password: fixture.adminPassword },
+  });
+  expect(loginResponse.ok()).toBe(true);
+  const csrf = (await request.storageState()).cookies.find(c => c.name === 'openestate_csrf')!.value;
+  const headers = { Authorization: 'Bearer ' + (await loginResponse.json()).accessToken, 'X-CSRF-Token': csrf };
+  const response = await request.post(API_URL + '/api/v1/receipts/payers/search', {
+    headers, data: { search: 'Sweep Buyer' },
+  });
+  expect(response.status()).toBe(403);
 });
