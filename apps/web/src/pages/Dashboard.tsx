@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { formatDate, INQUIRY_STATUS_LABELS, PERMISSIONS, type InquiryStatusValue } from '@openestate/shared';
+import { formatDate, istDateInput, INQUIRY_STATUS_LABELS, PERMISSIONS, type InquiryStatusValue } from '@openestate/shared';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import DataTable, { type Column } from '../components/DataTable';
@@ -131,9 +131,27 @@ function greeting(now: Date): string {
 
 export default function Dashboard() {
   const { user, hasPermission } = useAuth();
+  const inquiries = hasPermission(PERMISSIONS.PRESALES_INQUIRY_READ);
+  const cheques = hasPermission(PERMISSIONS.POSTSALES_CHEQUE_VERIFY);
+  const dues = hasPermission(PERMISSIONS.REPORTS_OUTSTANDING_VIEW);
+  const queue = useQuery<unknown[]>({
+    queryKey: ['cheque-queue', ''],
+    queryFn: () => api('/receipts/cheque-queue'),
+    enabled: cheques,
+  });
+  const installments = useQuery<string[][]>({
+    queryKey: ['dashboard', 'installment-dues'],
+    queryFn: () => api('/reports/postsales/installment-dues'),
+    enabled: dues,
+  });
+  const now = new Date();
+  const today = istDateInput(now);
+  const end = istDateInput(new Date(now.getTime() + 7 * 86_400_000));
+  const upcoming = installments.data?.filter((row) => row[3] >= today && row[3] < end);
   const { data, isLoading, isError } = useQuery<DashboardData>({
     queryKey: ['dashboard'],
     queryFn: () => api('/dashboard'),
+    enabled: inquiries,
     retry: false,
   });
   // The greeting uses the person's name (the token only carries the email).
@@ -153,6 +171,7 @@ export default function Dashboard() {
   const { data: myDay } = useQuery<MyDayInquiry[]>({
     queryKey: ['my-day'],
     queryFn: () => api('/inquiries/my-day'),
+    enabled: inquiries,
     retry: false,
   });
 
@@ -198,10 +217,25 @@ export default function Dashboard() {
         description={`${greeting(new Date())}, ${me?.name ?? user?.email ?? ''} · ${formatDate(new Date())}`}
       />
 
+      {(cheques || dues) && (
+        <section className="mt-6">
+          <h2 className="section-title">Collections</h2>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {cheques && (queue.data
+              ? <Stat label="Cheques awaiting clearance" value={queue.data.length} to="/postsales/cheques" />
+              : <p>{queue.isError ? 'Could not load the cheque queue.' : 'Loading cheque queue…'}</p>)}
+            {dues && (upcoming
+              ? <Stat label="Installments due in 7 days (including today)" value={upcoming.length} to="/postsales/dues" />
+              : <p>{installments.isError ? 'Could not load upcoming dues.' : 'Loading upcoming dues…'}</p>)}
+          </div>
+          {hasPermission(PERMISSIONS.POSTSALES_RECEIPT_CREATE) && (
+            <Link className="mt-3 inline-block text-sm text-blue-700" to="/postsales/receipts/new">Enter a receipt</Link>
+          )}
+        </section>
+      )}
       {isError && (
         <div className="mt-6 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">
-          Your role doesn't have access to pre-sales data, so there's no work summary to show here.
-          Use the sidebar to reach the areas you do have access to.
+          Could not load the pre-sales summary. Please try again.
         </div>
       )}
 
