@@ -183,6 +183,8 @@ export const PERMISSIONS = {
   // ── Reports ────────────────────────────────────────
   REPORTS_SALES_VIEW: 'reports.sales.view',
   REPORTS_COLLECTION_VIEW: 'reports.collection.view',
+  // Expands creator scope only. Each report still requires its view permission.
+  REPORTS_POSTSALES_COMPANY_WIDE: 'reports.postsales.company-wide',
   REPORTS_OUTSTANDING_VIEW: 'reports.outstanding.view',
   REPORTS_BROKER_VIEW: 'reports.broker.view',
   REPORTS_GST_VIEW: 'reports.gst.view',

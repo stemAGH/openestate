@@ -1,16 +1,4 @@
-/**
- * v0.9 ruling (f): postsales.interest.manage reaches accounts and company_admin
- * on an existing install through the v0.8.4 per-role seed baseline. The roles
- * here are in the state a v0.8.4 install leaves them: holding, and baselined
- * at, their seed without the new key. One sync must add exactly that key to
- * those two roles, and nothing to sales_manager (whose seed doesn't have it).
- *
- * (An install that skipped v0.8.4 has no baseline yet: its first sync records
- * one and adds nothing, and lists the missing key for an admin. That is the
- * Part I design, covered by sync-system-role-baselines.test.ts.)
- *
- * Needs DATABASE_URL_TEST_SYSTEM.
- */
+/** Exercise upgrades from an existing seed baseline missing one new permission. */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PrismaClient } from '@prisma/client';
 import { PERMISSIONS, ROLE_PERMISSIONS, SYSTEM_ROLES } from '@openestate/shared';
@@ -20,9 +8,8 @@ import { deleteCompaniesSafely } from './helpers/delete-company-safely';
 
 const SYSTEM_URL = process.env.DATABASE_URL_TEST_SYSTEM;
 const describeIf = SYSTEM_URL ? describe : describe.skip;
-const NEW_KEY = PERMISSIONS.POSTSALES_INTEREST_MANAGE;
-
-describeIf('v0.9: postsales.interest.manage delivered by the seed baseline', () => {
+describeIf.each([PERMISSIONS.POSTSALES_INTEREST_MANAGE, PERMISSIONS.REPORTS_POSTSALES_COMPANY_WIDE])(
+  '%s delivered by the seed baseline', (NEW_KEY) => {
   let prisma: PrismaClient;
   let companyId: string;
   const roleIds: Record<string, string> = {};
@@ -39,17 +26,17 @@ describeIf('v0.9: postsales.interest.manage delivered by the seed baseline', () 
     const tag = Date.now();
     companyId = (await prisma.company.create({ data: { name: `Interest Manage Co ${tag}`, slug: `interest-manage-${tag}` } })).id;
     for (const slug of [SYSTEM_ROLES.COMPANY_ADMIN, SYSTEM_ROLES.ACCOUNTS, SYSTEM_ROLES.SALES_MANAGER]) {
-      const v084Seed = [...new Set(ROLE_PERMISSIONS[slug])].filter((k) => k !== NEW_KEY).sort();
+      const previousSeed = [...new Set(ROLE_PERMISSIONS[slug])].filter((k) => k !== NEW_KEY).sort();
       const role = await prisma.role.create({
         data: {
           companyId,
           name: slug,
           slug,
           isSystem: true,
-          permissions: { create: v084Seed.map((k) => ({ permissionId: keyToId.get(k)! })) },
+          permissions: { create: previousSeed.map((k) => ({ permissionId: keyToId.get(k)! })) },
         },
       });
-      await prisma.roleSeedBaseline.create({ data: { roleId: role.id, permissionKeys: v084Seed } });
+      await prisma.roleSeedBaseline.create({ data: { roleId: role.id, permissionKeys: previousSeed } });
       roleIds[slug] = role.id;
     }
   });

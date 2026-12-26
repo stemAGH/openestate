@@ -31,6 +31,9 @@ export class PostsalesReportsController {
   ) {}
 
   private async scopeFor(user: JwtPayload): Promise<ReportScope> {
+    if (user.permissions.includes(PERMISSIONS.REPORTS_POSTSALES_COMPANY_WIDE)) {
+      return { visibleUserIds: null };
+    }
     const visibleUserIds = await this.teamScope.getVisibleUserIds(
       user.companyId,
       user.sub,
