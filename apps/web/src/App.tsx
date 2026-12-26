@@ -1,3 +1,4 @@
+import CommissionPayments from './pages/postsales/CommissionPayments';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { PERMISSIONS } from '@openestate/shared';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -75,6 +76,7 @@ export default function App() {
             <Route path="postsales/dues" element={<RequirePermission perm={PERMISSIONS.REPORTS_OUTSTANDING_VIEW}><DuesDashboard /></RequirePermission>} />
             <Route path="postsales/applicants/:applicantId" element={<RequirePermission perm={PERMISSIONS.PRESALES_APPLICANT_READ}><Applicant360 /></RequirePermission>} />
             <Route path="postsales/reports" element={<RequirePermission perm={PERMISSIONS.REPORTS_COLLECTION_VIEW}><ReportsPage /></RequirePermission>} />
+            <Route path="postsales/commission-payments" element={<RequirePermission perm={PERMISSIONS.ACCOUNTS_COMMISSION_READ}><CommissionPayments /></RequirePermission>} />
             <Route path="postsales/brokers" element={<RequirePermission perm={PERMISSIONS.ADMIN_BROKER_READ}><BrokersPage /></RequirePermission>} />
             <Route path="postsales/brokers/:brokerId" element={<RequirePermission perm={PERMISSIONS.ADMIN_BROKER_READ}><BrokerDetail /></RequirePermission>} />
 

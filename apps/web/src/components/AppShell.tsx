@@ -53,7 +53,8 @@ const SECTIONS: NavSection[] = [
   },
   {
     label: 'Brokers',
-    items: [{ label: 'Brokers', to: '/postsales/brokers', perm: PERMISSIONS.ADMIN_BROKER_READ }],
+    items: [{ label: 'Commission payments', to: '/postsales/commission-payments', perm: PERMISSIONS.ACCOUNTS_COMMISSION_READ },
+      { label: 'Brokers', to: '/postsales/brokers', perm: PERMISSIONS.ADMIN_BROKER_READ }],
   },
   {
     label: 'Reports',
