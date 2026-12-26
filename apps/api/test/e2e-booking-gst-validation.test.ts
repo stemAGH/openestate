@@ -108,7 +108,7 @@ describeIf('e2e POST /bookings — base-line GST rate validation', () => {
     unitId = unit.id;
 
     const gr = await systemPrisma.gstRate.create({
-      data: { companyId: fx.companyId, rate: 5, description: `GST 5% ${TAG}`, effectiveFrom: new Date('2019-04-01') },
+      data: { companyId: fx.companyId, rate: 5, description: `GST 5% ${TAG}`, effectiveFrom: new Date('2026-06-01'), effectiveTo: new Date('2026-06-30') },
     });
     gstRateId = gr.id;
   });
@@ -167,6 +167,23 @@ describeIf('e2e POST /bookings — base-line GST rate validation', () => {
     // No partial booking left behind — full rollback.
     const bookings = await systemPrisma.booking.findMany({ where: { companyId: fx.companyId, unitId } });
     expect(bookings).toHaveLength(0);
+  });
+
+  it('checks both inclusive GST boundaries on quotes and rejects expired rates at creation', async () => {
+    const { agent, csrf, token } = await login();
+    const auth = { Authorization: 'Bearer ' + token, 'X-CSRF-Token': csrf };
+    const costLines = [{ kind: 'BASE', label: 'Base Sale Price', baseAmountPaise: '5000000000', gstRateId }];
+    for (const bookingDate of ['2026-06-01', '2026-06-30']) {
+      await agent.post('/api/v1/bookings/quote').set(auth).send({ unitId, bookingDate, costLines }).expect(201);
+    }
+    const primaryApplicantId = await createApplicant(agent, auth);
+    for (const bookingDate of ['2026-05-31', '2026-07-01']) {
+      const body = { unitId, bookingDate, costLines };
+      await agent.post('/api/v1/bookings/quote').set(auth).send(body).expect(400);
+      const rejected = await agent.post('/api/v1/bookings').set(auth).send({ ...body, primaryApplicantId, coApplicantIds: [] }).expect(400);
+      expect(rejected.body.message).toMatch(/not effective/i);
+    }
+    expect(await systemPrisma.booking.count({ where: { companyId: fx.companyId, unitId } })).toBe(0);
   });
 
   it('accepts the same booking once the base line carries a GST rate', async () => {

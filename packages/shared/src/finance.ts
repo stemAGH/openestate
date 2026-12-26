@@ -259,6 +259,8 @@ export type CreatePaymentPlanDto = z.infer<typeof createPaymentPlanSchema>;
 /** A booking's price preview: the same cost lines a booking would get, nothing written. */
 export const bookingQuoteSchema = z
   .object({
+    // Older clients can still request an undated price preview.
+    bookingDate: isoDate().optional(),
     unitId: z.string().uuid(),
     placeOfSupplyStateCode: z.string().length(2).optional(),
     costLines: requestList(bookingCostLineInputSchema, 1),

@@ -68,6 +68,10 @@ test.describe('atomic booking', () => {
     await unitSelect.selectOption(unitId);
     await controlAfterLabel(page, 'Agreed base price (₹)').fill(BASE_RUPEES);
     await controlAfterLabel(page, 'GST rate for base price').selectOption(gst5);
+    await bookingDate.fill('2019-03-31');
+    await expect(controlAfterLabel(page, 'GST rate for base price').locator('option[value="' + gst5 + '"]')).toHaveCount(0);
+    await bookingDate.fill('2019-04-01');
+    await controlAfterLabel(page, 'GST rate for base price').selectOption(gst5);
     await bookingDate.fill('');
     await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
     await bookingDate.fill('2026-12-30');
