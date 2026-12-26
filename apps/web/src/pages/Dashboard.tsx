@@ -140,7 +140,7 @@ export default function Dashboard() {
     enabled: cheques,
   });
   const installments = useQuery<string[][]>({
-    queryKey: ['installment-dues', '', false],
+    queryKey: ['dashboard', 'installment-dues'],
     queryFn: () => api('/reports/postsales/installment-dues'),
     enabled: dues,
   });
