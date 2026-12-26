@@ -189,3 +189,19 @@ test('Cancel Booking asks first and says what will be posted; "Keep booking" cha
   await expect(page.getByText('This booking has been cancelled.')).toBeVisible();
   expect(posted).toHaveLength(1);
 });
+
+test('Bookings filters by status, opens the schedule and respects the creator scope', async ({ page, browser }) => {
+  await signInAs(page, 'company_admin');
+  await page.goto('/postsales/bookings');
+  await page.getByLabel('Booking status').selectOption('REGISTERED');
+  await page.getByRole('link', { name: /REGISTERED/ }).click();
+  await expect(page).toHaveURL(new RegExp('/bookings/' + ids.registered + '/installments$'));
+  const other = await browser.newPage({ baseURL: new URL(page.url()).origin });
+  try {
+    await signInAs(other, 'sales_executive');
+    await other.goto('/postsales/bookings');
+    await expect(other.getByText('No matching bookings in your team.')).toBeVisible();
+  } finally {
+    await other.close();
+  }
+});

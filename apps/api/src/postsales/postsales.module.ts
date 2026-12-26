@@ -1,3 +1,5 @@
+import { BookingListController, BookingListService } from './booking-list.controller';
+import { TeamScopeModule } from '../team-scope/team-scope.module';
 import { Module } from '@nestjs/common';
 import { ClockProvider } from '../common/clock.provider';
 import { InventoryModule } from '../inventory/inventory.module';
@@ -28,9 +30,10 @@ import { RefundService } from './refund.service';
 import { BookingCostLineVerifier } from './booking-cost-line-verifier.service';
 
 @Module({
-  imports: [InventoryModule, BrokersModule, CommissionModule, PresalesModule],
-  controllers: [BookingController, ReceiptController, RefundController, BookingDraftController, PlanHistoryController, StageRaiseController],
+  imports: [TeamScopeModule, InventoryModule, BrokersModule, CommissionModule, PresalesModule],
+  controllers: [BookingListController, BookingController, ReceiptController, RefundController, BookingDraftController, PlanHistoryController, StageRaiseController],
   providers: [
+    BookingListService,
     ClockProvider,
     NumberSequenceService,
     LedgerService,
