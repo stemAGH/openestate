@@ -1,3 +1,5 @@
+import { ReceiptPayerController } from './receipt-payer.controller';
+import { ReceiptPayerService } from './receipt-payer.service';
 import { Module } from '@nestjs/common';
 import { ClockProvider } from '../common/clock.provider';
 import { InventoryModule } from '../inventory/inventory.module';
@@ -29,7 +31,7 @@ import { BookingCostLineVerifier } from './booking-cost-line-verifier.service';
 
 @Module({
   imports: [InventoryModule, BrokersModule, CommissionModule, PresalesModule],
-  controllers: [BookingController, ReceiptController, RefundController, BookingDraftController, PlanHistoryController, StageRaiseController],
+  controllers: [ReceiptPayerController, BookingController, ReceiptController, RefundController, BookingDraftController, PlanHistoryController, StageRaiseController],
   providers: [
     ClockProvider,
     NumberSequenceService,
@@ -38,6 +40,7 @@ import { BookingCostLineVerifier } from './booking-cost-line-verifier.service';
     PaymentPlanService,
     StageRaiseService,
     ReceiptService,
+    ReceiptPayerService,
     ExtraChargeService,
     InterestService,
     BookingInterestRuleService,

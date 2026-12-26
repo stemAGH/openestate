@@ -1,21 +1,21 @@
 import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { formatInr, istDateInput } from '@openestate/shared';
+import { useAuth } from '../../lib/auth';
+import { PERMISSIONS, formatInr, istDateInput } from '@openestate/shared';
 import { api, downloadFile } from '../../lib/api';
 
 interface ApplicantRow {
   id: string;
   name: string;
   primaryPhone: string;
+  bookings: BookingRow[];
 }
 
 interface BookingRow {
   id: string;
   bookingNumber: string;
-  // floor is null for a LAND_BASED unit (Phase A) — every read must check
-  // it, not assume it, per plotted-farmhouse-inventory.md §13.1.
-  unit: { number: string; floor: { tower: { name: string } } | null };
+  unit: { number: string };
 }
 
 interface Installment {
@@ -60,16 +60,14 @@ export default function ReceiptEntry() {
   const [submitting, setSubmitting] = useState(false);
   const grossInputRef = useRef<HTMLInputElement>(null);
 
-  const { data: applicantResults } = useQuery<{ data: ApplicantRow[] }>({
-    queryKey: ['receipt-applicant-search', phoneSearch],
-    queryFn: () => api(`/applicants?search=${encodeURIComponent(phoneSearch)}&limit=10`),
-    enabled: phoneSearch.length >= 3 && !applicant,
-  });
-
-  const { data: threeSixty } = useQuery<{ bookings: BookingRow[] }>({
-    queryKey: ['applicant-360-bookings', applicant?.id],
-    queryFn: () => api(`/applicants/${applicant!.id}/360`),
-    enabled: !!applicant,
+  const { hasPermission } = useAuth();
+  const search = phoneSearch.trim();
+  const { data: applicantResults, isError: searchFailed } = useQuery<ApplicantRow[]>({
+    queryKey: ['receipt-payers', search],
+    queryFn: () => api('/receipts/payers/search', { method: 'POST', body: JSON.stringify({ search }) }),
+    enabled: search.length >= 3 && !applicant,
+    retry: false,
+    gcTime: 0,
   });
 
   const { data: planVersions } = useQuery<PlanVersion[]>({
@@ -181,7 +179,7 @@ export default function ReceiptEntry() {
       {success && (
         <div className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
           Receipt {success.receiptNumber} saved.{' '}
-          {success.documentId ? 'PDF downloaded.' : 'PDF generation failed — you can reprint it from Applicant 360 later.'}
+          {success.documentId ? 'PDF downloaded.' : 'PDF unavailable. The receipt is already saved.'}
         </div>
       )}
       {error && (
@@ -195,10 +193,10 @@ export default function ReceiptEntry() {
             <div className="mt-1 flex items-center justify-between rounded-md bg-blue-50 px-3 py-2 text-sm">
               <span className="font-medium text-blue-900">{applicant.name} — {applicant.primaryPhone}</span>
               <div className="flex items-center gap-3">
-                <Link to={`/postsales/applicants/${applicant.id}`} className="text-xs text-blue-600 hover:text-blue-800">
+                {hasPermission(PERMISSIONS.PRESALES_APPLICANT_READ) && <Link to={`/postsales/applicants/${applicant.id}`} className="text-xs text-blue-600 hover:text-blue-800">
                   View ledger
-                </Link>
-                <button type="button" tabIndex={-1} onClick={() => { setApplicant(null); setBookingId(''); }} className="text-xs text-blue-600 hover:text-blue-800">
+                </Link>}
+                <button type="button" tabIndex={-1} onClick={() => { setApplicant(null); setBookingId(''); setAllocations({}); }} className="text-xs text-blue-600 hover:text-blue-800">
                   Change
                 </button>
               </div>
@@ -211,12 +209,15 @@ export default function ReceiptEntry() {
                 type="text"
                 value={phoneSearch}
                 onChange={(e) => setPhoneSearch(e.target.value)}
-                placeholder="98765xxxxx"
+                maxLength={100}
+                placeholder="Name, last four digits or full phone"
                 className="mt-1 input"
               />
-              {applicantResults && applicantResults.data.length > 0 && (
+              {searchFailed && <p role="alert">Could not search payers. Check the search text and try again.</p>}
+              {applicantResults?.length === 0 && <p>No matching payer with a booking.</p>}
+              {applicantResults && applicantResults.length > 0 && (
                 <div className="mt-1 max-h-40 overflow-y-auto rounded-md border border-slate-200 bg-white">
-                  {applicantResults.data.map((a) => (
+                  {applicantResults.map((a) => (
                     <button
                       key={a.id}
                       type="button"
@@ -239,13 +240,13 @@ export default function ReceiptEntry() {
             <select
               tabIndex={2}
               value={bookingId}
-              onChange={(e) => setBookingId(e.target.value)}
+              onChange={(e) => { setBookingId(e.target.value); setAllocations({}); }}
               className="mt-1 input"
             >
               <option value="">Select booking</option>
-              {threeSixty?.bookings?.map((b) => (
+              {applicant.bookings.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.bookingNumber} — {b.unit.floor ? `${b.unit.floor.tower.name}/` : ''}{b.unit.number}
+                  {b.bookingNumber} — {b.unit.number}
                 </option>
               ))}
             </select>

@@ -96,7 +96,7 @@ test('book a unit → record a cheque receipt → bounce it → Collection Summa
   const reportDate = new Date().toISOString().slice(0, 10);
   await receiptDate.fill(reportDate);
   await page.clock.setFixedTime(new Date());
-  await page.getByPlaceholder('98765xxxxx').fill(phone);
+  await page.getByPlaceholder('Name, last four digits or full phone').fill(phone);
   await page.getByText(applicantName, { exact: false }).click(); // pick from search results
 
   await Promise.all([
