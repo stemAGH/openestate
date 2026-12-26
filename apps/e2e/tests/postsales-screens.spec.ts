@@ -189,3 +189,18 @@ test('Cancel Booking asks first and says what will be posted; "Keep booking" cha
   await expect(page.getByText('This booking has been cancelled.')).toBeVisible();
   expect(posted).toHaveLength(1);
 });
+
+test('Accounts dashboard shows collections without presales requests', async ({ page }) => {
+  const bad = refused(page);
+  const presales: string[] = [];
+  page.on('request', r => {
+    if (/\/api\/v1\/(dashboard|inquiries\/my-day)$/.test(r.url())) presales.push(r.url());
+  });
+  await signInAs(page, 'accounts');
+  await expect(page.getByText('Cheques awaiting clearance')).toBeVisible();
+  await expect(page.getByText(/Installments due in 7 days/)).toBeVisible();
+  expect(presales).toEqual([]);
+  expect(bad).toEqual([]);
+  await page.getByRole('link', { name: 'Enter a receipt' }).click();
+  await expect(page).toHaveURL(/receipts\/new$/);
+});
